@@ -61,6 +61,7 @@ final class ScanEngine: DiskScanning {
     ) async -> ScanResult {
         _ = Self.processTuning
 
+        let exclusions = ScanExclusions.stored()
         let metrics = ScanMetrics()
         let cancellation = CancellationFlag()
         let assembler = PartialResultAssembler()
@@ -111,7 +112,7 @@ final class ScanEngine: DiskScanning {
 
         let tree = await withTaskCancellationHandler {
             await Self.performScan(
-                path: path, focus: scanFocus, metrics: metrics,
+                path: path, focus: scanFocus, exclusions: exclusions, metrics: metrics,
                 cancellation: cancellation, assembler: assembler
             )
         } onCancel: {
@@ -143,6 +144,7 @@ final class ScanEngine: DiskScanning {
     private static func performScan(
         path: String,
         focus: ScanFocus,
+        exclusions: ScanExclusions,
         metrics: ScanMetrics,
         cancellation: CancellationFlag,
         assembler: PartialResultAssembler
@@ -151,7 +153,7 @@ final class ScanEngine: DiskScanning {
 
         if path == "/" {
             return await scanBootVolumeGroup(
-                focus: focus, metrics: metrics, isCancelled: isCancelled, assembler: assembler
+                focus: focus, exclusions: exclusions, metrics: metrics, isCancelled: isCancelled, assembler: assembler
             )
         }
 
@@ -166,7 +168,7 @@ final class ScanEngine: DiskScanning {
         let scanned = await scanRootTreeUsingCache(
             path: scanPath, rootName: path,
             allowedDevices: subtreeAllowedDevices(forScanRoot: scanPath),
-            focus: focus, metrics: metrics, isCancelled: isCancelled,
+            focus: focus, exclusions: exclusions, metrics: metrics, isCancelled: isCancelled,
             registerPartial: { assembler.register(subtreeKey, provider: $0) }
         )
         return await offload {
@@ -187,6 +189,7 @@ final class ScanEngine: DiskScanning {
         rootName: String,
         allowedDevices: Set<dev_t>,
         focus: ScanFocus? = nil,
+        exclusions: ScanExclusions,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool,
         registerPartial: @escaping @Sendable (@escaping PartialTreeProvider) -> Void
@@ -195,12 +198,12 @@ final class ScanEngine: DiskScanning {
         let startedAt = Date()
         var showsCachedTree = false
 
-        if let (header, fileBytes) = ScanCache.peek(forRoot: path) {
+        if let (header, fileBytes) = ScanCache.peek(forRoot: path, exclusions: exclusions) {
             let cacheAge = startedAt.timeIntervalSince(header.capturedAt)
             if cacheAge > maxReplayAge {
                 showsCachedTree = true
                 Task.detached(priority: .userInitiated) {
-                    guard let cached = ScanCache.load(forRoot: path),
+                    guard let cached = ScanCache.load(forRoot: path, exclusions: exclusions),
                           cached.tree.name(of: FileTree.rootID) == rootName,
                           !isCancelled()
                     else { return }
@@ -217,7 +220,7 @@ final class ScanEngine: DiskScanning {
                             : Double(fileBytes) / 10_000_000
                     )
                 )
-                let cached = await offload { ScanCache.load(forRoot: path) }
+                let cached = await offload { ScanCache.load(forRoot: path, exclusions: exclusions) }
                 if let cached, cached.tree.name(of: FileTree.rootID) == rootName {
                     let live = Mutex(cached.tree)
                     registerPartial { live.withLock { $0 } }
@@ -227,7 +230,7 @@ final class ScanEngine: DiskScanning {
                     if let changes {
                         let applied = await IncrementalUpdater.apply(
                             changes, to: live, rootPath: path,
-                            allowedDevices: allowedDevices,
+                            allowedDevices: allowedDevices, exclusions: exclusions,
                             newInodesSince: cached.header.capturedAt,
                             metrics: metrics, isCancelled: isCancelled
                         )
@@ -237,7 +240,7 @@ final class ScanEngine: DiskScanning {
                                 bytes: tree.size(of: FileTree.rootID), items: tree.nodeCount
                             )
                             metrics.setPhase(.scanning)
-                            saveCacheInBackground(tree: tree, rootPath: path, header: ScanCache.Header(
+                            saveCacheInBackground(tree: tree, rootPath: path, exclusions: exclusions, header: ScanCache.Header(
                                 eventID: startEventID, capturedAt: startedAt,
                                 fullScanSeconds: header.fullScanSeconds
                             ))
@@ -265,11 +268,11 @@ final class ScanEngine: DiskScanning {
         let traversalStart = clock.now
         let tree = await traverse(
             path: path, rootName: rootName, allowedDevices: allowedDevices,
-            focus: focus, metrics: metrics, isCancelled: isCancelled,
+            focus: focus, exclusions: exclusions, metrics: metrics, isCancelled: isCancelled,
             registerPartial: traversalPartials
         )
         if !isCancelled() {
-            saveCacheInBackground(tree: tree, rootPath: path, header: ScanCache.Header(
+            saveCacheInBackground(tree: tree, rootPath: path, exclusions: exclusions, header: ScanCache.Header(
                 eventID: startEventID, capturedAt: startedAt,
                 fullScanSeconds: (clock.now - traversalStart) / .seconds(1)
             ))
@@ -284,10 +287,10 @@ final class ScanEngine: DiskScanning {
     }
 
     private static func saveCacheInBackground(
-        tree: FileTree, rootPath: String, header: ScanCache.Header
+        tree: FileTree, rootPath: String, exclusions: ScanExclusions, header: ScanCache.Header
     ) {
         DispatchQueue.global(qos: .utility).async {
-            ScanCache.save(tree: tree, forRoot: rootPath, header: header)
+            ScanCache.save(tree: tree, forRoot: rootPath, exclusions: exclusions, header: header)
         }
     }
 
@@ -307,6 +310,7 @@ final class ScanEngine: DiskScanning {
         rootName: String,
         allowedDevices: Set<dev_t>? = nil,
         focus: ScanFocus? = nil,
+        exclusions: ScanExclusions,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool,
         registerPartial: @escaping @Sendable (@escaping PartialTreeProvider) -> Void = { _ in }
@@ -316,7 +320,7 @@ final class ScanEngine: DiskScanning {
             workerCount: VolumeAttributes.isVolumeRoot(path)
                 ? TraversalScanner.volumeWorkerCount
                 : TraversalScanner.subtreeWorkerCount,
-            focus: focus, metrics: metrics, isCancelled: isCancelled,
+            focus: focus, exclusions: exclusions, metrics: metrics, isCancelled: isCancelled,
             onPartialTreeAvailable: registerPartial
         )
     }
@@ -326,6 +330,7 @@ final class ScanEngine: DiskScanning {
 
     private static func scanBootVolumeGroup(
         focus: ScanFocus,
+        exclusions: ScanExclusions,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool,
         assembler: PartialResultAssembler
@@ -340,7 +345,7 @@ final class ScanEngine: DiskScanning {
         let rootTree = await scanRootTreeUsingCache(
             path: "/", rootName: "/",
             allowedDevices: subtreeAllowedDevices(forScanRoot: "/"),
-            focus: focus, metrics: metrics, isCancelled: isCancelled,
+            focus: focus, exclusions: exclusions, metrics: metrics, isCancelled: isCancelled,
             registerPartial: { assembler.register(rootTreeKey, provider: $0) }
         )
         results.withLock { $0[rootTreeKey] = rootTree }
@@ -350,7 +355,7 @@ final class ScanEngine: DiskScanning {
             let mountPoint = systemVolumesDirectory + "/" + name
             let tree = await traverse(
                 path: mountPoint, rootName: mountPoint,
-                focus: focus, metrics: metrics, isCancelled: isCancelled,
+                focus: focus, exclusions: exclusions, metrics: metrics, isCancelled: isCancelled,
                 registerPartial: { assembler.register(siblingTreeKey(name), provider: $0) }
             )
             results.withLock { $0[siblingTreeKey(name)] = tree }

@@ -7,6 +7,7 @@ enum IncrementalUpdater {
         to tree: borrowing Mutex<FileTree>,
         rootPath: String,
         allowedDevices: Set<dev_t>,
+        exclusions: ScanExclusions = .none,
         newInodesSince capturedAt: Date,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool
@@ -25,7 +26,7 @@ enum IncrementalUpdater {
             let consistent = await updateDirectory(
                 at: directoryPath, rootPath: rootPath,
                 tree: tree, reader: reader, allowedDevices: allowedDevices,
-                hardLinks: hardLinks,
+                exclusions: exclusions, hardLinks: hardLinks,
                 metrics: metrics, isCancelled: isCancelled
             )
             guard consistent else { return false }
@@ -37,7 +38,7 @@ enum IncrementalUpdater {
             let consistent = await rescanSubtree(
                 at: subtreePath, rootPath: rootPath,
                 tree: tree, allowedDevices: allowedDevices,
-                hardLinks: hardLinks,
+                exclusions: exclusions, hardLinks: hardLinks,
                 metrics: metrics, isCancelled: isCancelled
             )
             guard consistent else { return false }
@@ -94,18 +95,20 @@ enum IncrementalUpdater {
         tree: borrowing Mutex<FileTree>,
         reader: BulkDirectoryReader,
         allowedDevices: Set<dev_t>,
+        exclusions: ScanExclusions,
         hardLinks: HardLinkPolicy,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool
     ) async -> Bool {
         guard let node = resolveTarget(at: path, rootPath: rootPath, in: tree) else { return true }
 
-        guard case .contents(let contents, let device) = reader.read(
+        guard case .contents(var contents, let device) = reader.read(
             directoryAt: path, allowedDevices: allowedDevices
         ) else {
             tree.withLock { $0.removeAllChildren(of: node) }
             return true
         }
+        contents.removeExcluded(inDirectory: path, using: exclusions)
 
         let prefix = path.directoryPrefix
         for file in contents.files where file.linkCount > 1 && file.fileID > 0 {
@@ -160,8 +163,8 @@ enum IncrementalUpdater {
             if isCancelled() { return true }
             let consistent = await adoptScannedSubtree(
                 ofPath: prefix + name, under: id, tree: tree,
-                allowedDevices: allowedDevices, hardLinks: hardLinks,
-                metrics: metrics, isCancelled: isCancelled
+                allowedDevices: allowedDevices, exclusions: exclusions,
+                hardLinks: hardLinks, metrics: metrics, isCancelled: isCancelled
             )
             guard consistent else { return false }
         }
@@ -173,6 +176,7 @@ enum IncrementalUpdater {
         rootPath: String,
         tree: borrowing Mutex<FileTree>,
         allowedDevices: Set<dev_t>,
+        exclusions: ScanExclusions,
         hardLinks: HardLinkPolicy,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool
@@ -181,8 +185,8 @@ enum IncrementalUpdater {
         tree.withLock { $0.removeAllChildren(of: node) }
         return await adoptScannedSubtree(
             ofPath: path, under: node, tree: tree,
-            allowedDevices: allowedDevices, hardLinks: hardLinks,
-            metrics: metrics, isCancelled: isCancelled
+            allowedDevices: allowedDevices, exclusions: exclusions,
+            hardLinks: hardLinks, metrics: metrics, isCancelled: isCancelled
         )
     }
 
@@ -191,13 +195,14 @@ enum IncrementalUpdater {
         under node: FileTree.NodeID,
         tree: borrowing Mutex<FileTree>,
         allowedDevices: Set<dev_t>,
+        exclusions: ScanExclusions,
         hardLinks: HardLinkPolicy,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool
     ) async -> Bool {
         let scanned = await TraversalScanner.scan(
             path: path, rootName: path, allowedDevices: allowedDevices,
-            metrics: metrics, isCancelled: isCancelled
+            exclusions: exclusions, metrics: metrics, isCancelled: isCancelled
         )
         for (id, key) in scanned.hardLinkedNodes {
             guard hardLinks.allows(key, at: scanned.path(of: id)) else { return false }

@@ -94,6 +94,7 @@ enum TraversalScanner {
         allowedDevices: Set<dev_t>? = nil,
         workerCount: Int? = nil,
         focus: ScanFocus? = nil,
+        exclusions: ScanExclusions = .none,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool,
         onPartialTreeAvailable: (@escaping PartialTreeProvider) -> Void = { _ in }
@@ -123,6 +124,7 @@ enum TraversalScanner {
                         tree: tree,
                         seenMultiLinkFiles: seenMultiLinkFiles,
                         allowedDevices: devices,
+                        exclusions: exclusions,
                         metrics: metrics,
                         isCancelled: isCancelled,
                         launch: launch
@@ -147,6 +149,7 @@ enum TraversalScanner {
         tree: borrowing Mutex<FileTree>,
         seenMultiLinkFiles: borrowing Mutex<Set<FileTree.HardLinkKey>>,
         allowedDevices: Set<dev_t>,
+        exclusions: ScanExclusions,
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool,
         launch: (Int) -> Void
@@ -159,10 +162,11 @@ enum TraversalScanner {
             let outcome = reader.read(
                 directoryAt: item.path, allowedDevices: allowedDevices
             )
-            guard case .contents(let contents, let device) = outcome else {
+            guard case .contents(var contents, let device) = outcome else {
                 if case .unreadable = outcome { metrics.addUnreadable() }
                 continue
             }
+            contents.removeExcluded(inDirectory: item.path, using: exclusions)
 
             var directoryBytes: Int64 = 0
             var countedSizes: [Int64] = []

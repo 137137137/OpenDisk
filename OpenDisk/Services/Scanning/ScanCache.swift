@@ -15,8 +15,8 @@ enum ScanCache {
 
     private static let formatVersion: UInt32 = 3
 
-    static func load(forRoot rootPath: String) -> Entry? {
-        guard let url = cacheFileURL(forRoot: rootPath),
+    static func load(forRoot rootPath: String, exclusions: ScanExclusions = .none) -> Entry? {
+        guard let url = cacheFileURL(forRoot: rootPath, exclusions: exclusions),
               let data = try? Data(contentsOf: url, options: .mappedIfSafe),
               let parsed = parseHeader(data, forRoot: rootPath),
               let tree = FileTree(serializedData: data[parsed.treeStart...]) else {
@@ -25,8 +25,10 @@ enum ScanCache {
         return Entry(tree: tree, header: parsed.header)
     }
 
-    static func peek(forRoot rootPath: String) -> (header: Header, fileBytes: Int)? {
-        guard let url = cacheFileURL(forRoot: rootPath),
+    static func peek(
+        forRoot rootPath: String, exclusions: ScanExclusions = .none
+    ) -> (header: Header, fileBytes: Int)? {
+        guard let url = cacheFileURL(forRoot: rootPath, exclusions: exclusions),
               let data = try? Data(contentsOf: url, options: .mappedIfSafe),
               let parsed = parseHeader(data, forRoot: rootPath) else { return nil }
         return (parsed.header, data.count)
@@ -69,8 +71,11 @@ enum ScanCache {
         return (header, offset)
     }
 
-    static func save(tree: FileTree, forRoot rootPath: String, header cacheHeader: Header) {
-        guard let url = cacheFileURL(forRoot: rootPath),
+    static func save(
+        tree: FileTree, forRoot rootPath: String,
+        exclusions: ScanExclusions = .none, header cacheHeader: Header
+    ) {
+        guard let url = cacheFileURL(forRoot: rootPath, exclusions: exclusions),
               let device = VolumeAttributes.deviceID(ofPath: rootPath) else { return }
 
         var header = Data()
@@ -144,7 +149,7 @@ enum ScanCache {
         }
     }
 
-    private static func cacheFileURL(forRoot rootPath: String) -> URL? {
+    static func cacheFileURL(forRoot rootPath: String, exclusions: ScanExclusions) -> URL? {
         guard let caches = FileManager.default.urls(
             for: .cachesDirectory, in: .userDomainMask
         ).first else { return nil }
@@ -152,7 +157,12 @@ enum ScanCache {
         return caches
             .appendingPathComponent(bundle, isDirectory: true)
             .appendingPathComponent("ScanCache", isDirectory: true)
-            .appendingPathComponent("\(stableHash(rootPath)).dmscan")
+            .appendingPathComponent("\(stableHash(cacheKey(rootPath, exclusions))).dmscan")
+    }
+
+    /// With no exclusions the key is just the root path, so existing caches stay valid.
+    private static func cacheKey(_ rootPath: String, _ exclusions: ScanExclusions) -> String {
+        exclusions.isEmpty ? rootPath : rootPath + "\u{0}" + exclusions.fingerprint
     }
 
     private static func stableHash(_ string: String) -> String {
