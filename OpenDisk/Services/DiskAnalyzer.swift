@@ -12,6 +12,7 @@ final class DiskAnalyzer {
     @ObservationIgnored private var chartBuildTask: Task<Void, Never>?
     private(set) var isScanning = false
     private(set) var unreadableDirectories = 0
+    private(set) var scanHasExclusions = false
     private(set) var needsFullDiskAccess = false
     private(set) var totalDiskScannedBytes: Int64 = 0
     private(set) var itemsScanned = 0
@@ -74,6 +75,7 @@ final class DiskAnalyzer {
         resultIsPartial = false
         lastAppliedPartialSequence = 0
         unreadableDirectories = 0
+        scanHasExclusions = !ScanExclusions.stored().isEmpty
         if !keepsCurrentResult {
             scanResult = nil
             rootItems = []
@@ -430,6 +432,7 @@ final class DiskAnalyzer {
         }
 
         let prefix = path.directoryPrefix
+        let exclusions = ScanExclusions.stored().matcher(forDirectory: path)
         var directories: [FolderItem] = []
         var files: [FolderItem] = []
         for url in urls {
@@ -437,6 +440,7 @@ final class DiskAnalyzer {
             if values?.isSymbolicLink == true || values?.isHidden == true { continue }
             let isDirectory = values?.isDirectory ?? false
             let name = url.lastPathComponent
+            if exclusions.excludes(name) { continue }
             let item = FolderItem(
                 name: name,
                 path: prefix + name,

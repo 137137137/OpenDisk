@@ -7,6 +7,8 @@ struct SettingsView: View {
     @AppStorage(FreeSpaceInfo.defaultsKey) private var showFreeSpace = true
     @State private var keyBindings = KeyBindingStore.shared
     @State private var language = AppLanguage.current
+    @State private var exclusions = ScanExclusionStore.shared
+    @State private var newExclusion = ""
 
     var body: some View {
         Form {
@@ -110,6 +112,49 @@ struct SettingsView: View {
             }
 
             Section {
+                if exclusions.patterns.isEmpty {
+                    Text("Nothing is excluded.")
+                        .foregroundStyle(.secondary)
+                }
+
+                ForEach(exclusions.patterns, id: \.self) { pattern in
+                    HStack {
+                        Image(systemName: pattern.contains("/") ? "folder" : "text.magnifyingglass")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text(verbatim: pattern)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(pattern)
+                        Spacer()
+                        Button {
+                            exclusions.remove(pattern)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Remove from exclusions")
+                        .accessibilityLabel(Text("Remove \(pattern)"))
+                    }
+                }
+
+                HStack {
+                    TextField("Name, pattern or path", text: $newExclusion, prompt: Text("Name, pattern or path"))
+                        .labelsHidden()
+                        .onSubmit(addTypedExclusion)
+                    Button("Add", action: addTypedExclusion)
+                        .disabled(newExclusion.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Choose Folder\u{2026}", action: chooseFolderToExclude)
+                }
+
+                Text("Excluded items are skipped by scans and do not count toward any size. A name like node_modules matches everywhere, and * and ? work as wildcards (for example *.vmdk). A path like ~/VMs matches that one location. Changes apply to the next scan.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Label("Excluded from Scans", systemImage: "eye.slash")
+            }
+
+            Section {
                 ForEach(KeyAction.allCases) { action in
                     LabeledContent {
                         ShortcutRecorder(action: action, store: keyBindings)
@@ -149,6 +194,20 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .navigationTitle("Settings")
         .onAppear(perform: checkFullDiskAccessStatus)
+    }
+
+    private func addTypedExclusion() {
+        if exclusions.add(newExclusion) { newExclusion = "" }
+    }
+
+    private func chooseFolderToExclude() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = String(localized: "Exclude")
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls { exclusions.add(url.path) }
     }
 
     private func checkFullDiskAccessStatus() {
