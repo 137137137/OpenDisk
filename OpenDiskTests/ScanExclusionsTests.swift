@@ -9,7 +9,7 @@ struct ScanExclusionsTests {
     @Test("normalizes whitespace, tilde, trailing slashes and duplicates")
     func normalizes() {
         let exclusions = ScanExclusions(
-            patterns: ["  node_modules ", "~/VMs/", "node_modules", "", "   ", "/"], home: home
+            patterns: ["  node_modules ", "~/VMs/", "node_modules", "", "   ", "/", "*", "/*/"], home: home
         )
         #expect(exclusions.patterns == ["node_modules", "/Users/tester/VMs"])
     }
@@ -36,6 +36,18 @@ struct ScanExclusionsTests {
     func dataVolumeAlias() {
         let exclusions = ScanExclusions(patterns: ["/Users/tester/VMs"], home: home)
         #expect(exclusions.excludes(name: "VMs", inDirectory: "/System/Volumes/Data/Users/tester"))
+    }
+
+    @Test("paths at the volume root and Data volume paths match")
+    func rootAndDataVolumePatterns() {
+        let exclusions = ScanExclusions(
+            patterns: ["/Volumes", "/System/Volumes/Data/Users/tester/VMs"], home: home
+        )
+        #expect(exclusions.patterns == ["/Volumes", "/Users/tester/VMs"])
+        #expect(exclusions.excludes(name: "Volumes", inDirectory: "/"))
+        #expect(exclusions.excludes(name: "Volumes", inDirectory: "/System/Volumes/Data"))
+        #expect(!exclusions.excludes(name: "Volumes", inDirectory: "/System"))
+        #expect(exclusions.excludes(name: "VMs", inDirectory: "/Users/tester/"))
     }
 
     @Test("empty exclusions never match and filter nothing")

@@ -160,7 +160,6 @@ enum ScanCache {
             .appendingPathComponent("\(stableHash(cacheKey(rootPath, exclusions))).dmscan")
     }
 
-    /// With no exclusions the key is just the root path, so existing caches stay valid.
     private static func cacheKey(_ rootPath: String, _ exclusions: ScanExclusions) -> String {
         exclusions.isEmpty ? rootPath : rootPath + "\u{0}" + exclusions.fingerprint
     }

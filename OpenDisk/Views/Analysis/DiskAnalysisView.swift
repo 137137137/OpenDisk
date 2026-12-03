@@ -243,7 +243,17 @@ struct DiskAnalysisView: View {
                     scanStartDate: analyzer.scanStartDate,
                     scanDuration: analyzer.scanDuration
                 ) {
-                    EmptyView()
+                    if analyzer.scanHasExclusions {
+                        SettingsLink {
+                            Label("Some items are excluded", systemImage: "eye.slash")
+                                .font(.footnote)
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 14)
+                        .help("This scan skips the items listed under Excluded from Scans in Settings. Their sizes are not counted.")
+                    }
                 }
             } else if analyzer.isScanning {
                 ProgressView("Preparing scan…")

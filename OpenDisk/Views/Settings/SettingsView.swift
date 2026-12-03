@@ -125,6 +125,7 @@ struct SettingsView: View {
                         Text(verbatim: pattern)
                             .lineLimit(1)
                             .truncationMode(.middle)
+                            .help(pattern)
                         Spacer()
                         Button {
                             exclusions.remove(pattern)
@@ -138,7 +139,8 @@ struct SettingsView: View {
                 }
 
                 HStack {
-                    TextField("Name, pattern or path", text: $newExclusion)
+                    TextField("Name, pattern or path", text: $newExclusion, prompt: Text("Name, pattern or path"))
+                        .labelsHidden()
                         .onSubmit(addTypedExclusion)
                     Button("Add", action: addTypedExclusion)
                         .disabled(newExclusion.trimmingCharacters(in: .whitespaces).isEmpty)
