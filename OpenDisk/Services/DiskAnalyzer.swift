@@ -14,6 +14,8 @@ final class DiskAnalyzer {
     private(set) var unreadableDirectories = 0
     private(set) var scanHasExclusions = false
     private(set) var needsFullDiskAccess = false
+    private(set) var unavailability: VolumeAvailability?
+    private(set) var isCheckingAvailability = false
     private(set) var totalDiskScannedBytes: Int64 = 0
     private(set) var itemsScanned = 0
     private(set) var scanPhase: ScanPhase = .scanning
@@ -57,7 +59,19 @@ final class DiskAnalyzer {
 
         if !ScanAccess.isSandboxed && path == "/" && !FullDiskAccess.isGranted {
             needsFullDiskAccess = true
+            unavailability = nil
+            isCheckingAvailability = false
             rootItems = []
+            return
+        }
+
+        unavailability = nil
+        isCheckingAvailability = true
+        let availability = await scanner.availability(of: path)
+        guard self.generation == generation else { return }
+        isCheckingAvailability = false
+        guard availability.isAvailable else {
+            showUnavailable(path, availability)
             return
         }
 
@@ -143,6 +157,30 @@ final class DiskAnalyzer {
     func cancelCurrentScan() {
         scanTask?.cancel()
         scanTask = nil
+    }
+
+    private func showUnavailable(_ path: String, _ availability: VolumeAvailability) {
+        unavailability = availability
+        needsFullDiskAccess = false
+        isScanning = false
+        scanStartDate = nil
+        scanRootPath = path
+        currentPath = path
+        scanResult = nil
+        resultIsPartial = false
+        unreadableDirectories = 0
+        rootItems = []
+        setChartRoot(nil)
+        displayedTotalBytes = 0
+        displayVersion += 1
+        searchIndexBuildTask?.cancel()
+        searchIndexBuildTask = nil
+        searchTask?.cancel()
+        searchTask = nil
+        searchIndex = nil
+        searchResults = []
+        searchTotalMatches = 0
+        isSearchRunning = false
     }
 
     @discardableResult

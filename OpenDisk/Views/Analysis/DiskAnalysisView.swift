@@ -112,12 +112,11 @@ struct DiskAnalysisView: View {
             }
             guard !hasInitiallyScanned else { return }
             hasInitiallyScanned = true
-            isVolumeRoot = (try? URL(fileURLWithPath: rootPath)
-                .resourceValues(forKeys: [.isVolumeKey]))?.isVolume ?? false
             scanAccess.beginAccess(toPath: rootPath)
             Task { await analyzer.scanDirectory(rootPath) }
         }
         .task(id: rootPath) {
+            await refreshIsVolumeRoot()
             while !Task.isCancelled {
                 await refreshVolumeCapacity()
                 try? await Task.sleep(for: .seconds(2))
@@ -255,7 +254,7 @@ struct DiskAnalysisView: View {
                         .help("This scan skips the items listed under Excluded from Scans in Settings. Their sizes are not counted.")
                     }
                 }
-            } else if analyzer.isScanning {
+            } else if analyzer.isScanning || analyzer.isCheckingAvailability {
                 ProgressView("Preparing scan…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -794,10 +793,21 @@ struct DiskAnalysisView: View {
 
     private func refreshVolumeCapacity() async {
         let path = rootPath
-        let capacity = await Task.detached(priority: .utility) {
-            DeviceMonitor.volumeCapacity(ofPath: path)
-        }.value
+        guard let capacity = await VolumeProbe.shared.run(
+            "capacity:" + path, timeout: VolumeProbe.timeout,
+            { DeviceMonitor.volumeCapacity(ofPath: path) }
+        ) else { return }
         if capacity != volumeCapacity { volumeCapacity = capacity }
+    }
+
+    private func refreshIsVolumeRoot() async {
+        let path = rootPath
+        let isVolume = await VolumeProbe.shared.run(
+            "is-volume:" + path, timeout: VolumeProbe.timeout
+        ) {
+            (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isVolumeKey]))?.isVolume ?? false
+        }
+        if let isVolume { isVolumeRoot = isVolume }
     }
 
     private var windowTitle: String {
@@ -816,7 +826,26 @@ struct DiskAnalysisView: View {
 
     @ViewBuilder
     private var emptyStateView: some View {
-        if analyzer.needsFullDiskAccess {
+        if let unavailability = analyzer.unavailability {
+            ContentUnavailableView {
+                if unavailability == .notResponding {
+                    Label("Location Not Responding", systemImage: "externaldrive.badge.exclamationmark")
+                } else {
+                    Label("Location Not Available", systemImage: "externaldrive.badge.xmark")
+                }
+            } description: {
+                if unavailability == .notResponding {
+                    Text("\(rootName) isn't responding. If it's a network volume, make sure the server or device is on and connected, then try again. You can also choose another location in the sidebar.")
+                } else {
+                    Text("OpenDisk can't open \(rootName). It may have been disconnected or ejected. Reconnect it and try again, or choose another location in the sidebar.")
+                }
+            } actions: {
+                Button("Try Again") {
+                    Task { await analyzer.scanDirectory(rootPath) }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        } else if analyzer.needsFullDiskAccess {
             ContentUnavailableView {
                 Label("Full Disk Access Required", systemImage: "exclamationmark.shield")
             } description: {

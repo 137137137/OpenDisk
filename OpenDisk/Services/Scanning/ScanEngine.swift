@@ -55,6 +55,10 @@ final class ScanEngine: DiskScanning {
         scanFocus.focus(on: path)
     }
 
+    func availability(of path: String) async -> VolumeAvailability {
+        await VolumeProbe.shared.availability(ofPath: path)
+    }
+
     func scan(
         path: String,
         onEvent: @escaping @Sendable (ScanEvent) -> Void

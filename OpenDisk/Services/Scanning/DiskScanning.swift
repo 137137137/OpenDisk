@@ -25,8 +25,12 @@ protocol DiskScanning: Sendable {
     ) async -> ScanResult
 
     func focus(on path: String?)
+
+    func availability(of path: String) async -> VolumeAvailability
 }
 
 extension DiskScanning {
     func focus(on path: String?) {}
+
+    func availability(of path: String) async -> VolumeAvailability { .available }
 }

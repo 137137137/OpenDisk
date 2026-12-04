@@ -71,6 +71,52 @@ private final class RescanGatedScanner: DiskScanning, Sendable {
     }
 }
 
+private final class AvailabilityScanner: DiskScanning, Sendable {
+    private let result: ScanResult
+    private let state: Mutex<VolumeAvailability>
+    private let held: Mutex<[CheckedContinuation<Void, Never>]> = Mutex([])
+    private let holdsCheck: Bool
+    private let scans = Mutex(0)
+
+    init(result: ScanResult, availability: VolumeAvailability, holdsCheck: Bool = false) {
+        self.result = result
+        state = Mutex(availability)
+        self.holdsCheck = holdsCheck
+    }
+
+    var scanCount: Int { scans.withLock { $0 } }
+    var heldChecks: Int { held.withLock { $0.count } }
+
+    func setAvailability(_ availability: VolumeAvailability) {
+        state.withLock { $0 = availability }
+    }
+
+    func releaseChecks() {
+        let waiting = held.withLock { held in
+            defer { held.removeAll() }
+            return held
+        }
+        for continuation in waiting { continuation.resume() }
+    }
+
+    func availability(of path: String) async -> VolumeAvailability {
+        if holdsCheck {
+            await withCheckedContinuation { continuation in
+                held.withLock { $0.append(continuation) }
+            }
+        }
+        return state.withLock { $0 }
+    }
+
+    func scan(
+        path: String,
+        onEvent: @escaping @Sendable (ScanEvent) -> Void
+    ) async -> ScanResult {
+        scans.withLock { $0 += 1 }
+        return result
+    }
+}
+
 @Suite("DiskAnalyzer")
 @MainActor
 struct DiskAnalyzerTests {
@@ -288,5 +334,81 @@ struct DiskAnalyzerTests {
         await waitUntil { !analyzer.searchResults.isEmpty }
         #expect(analyzer.searchResults.map(\.name) == ["report.pdf"])
         #expect(analyzer.searchResultsArePartial == false)
+    }
+
+    @Test("a location that doesn't answer shows an error instead of scanning")
+    func notRespondingLocationIsNotScanned() async {
+        let scanner = AvailabilityScanner(
+            result: Self.makeResult(rootPath: "/Volumes/Tablet"), availability: .notResponding
+        )
+        let analyzer = DiskAnalyzer(scanner: scanner)
+
+        await analyzer.scanDirectory("/Volumes/Tablet")
+
+        #expect(analyzer.unavailability == .notResponding)
+        #expect(analyzer.isScanning == false)
+        #expect(analyzer.isCheckingAvailability == false)
+        #expect(analyzer.rootItems.isEmpty)
+        #expect(scanner.scanCount == 0)
+    }
+
+    @Test("try again scans once the location answers")
+    func retryScansAfterRecovery() async {
+        let scanner = AvailabilityScanner(
+            result: Self.makeResult(rootPath: "/Volumes/Tablet"), availability: .unavailable(errno: ENOTCONN)
+        )
+        let analyzer = DiskAnalyzer(scanner: scanner)
+
+        await analyzer.scanDirectory("/Volumes/Tablet")
+        #expect(analyzer.unavailability == .unavailable(errno: ENOTCONN))
+
+        scanner.setAvailability(.available)
+        await analyzer.scanDirectory("/Volumes/Tablet")
+
+        #expect(analyzer.unavailability == nil)
+        #expect(scanner.scanCount == 1)
+        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents"])
+    }
+
+    @Test("a location that stops answering clears the old results on rescan")
+    func rescanOfDeadLocationClearsResults() async {
+        let scanner = AvailabilityScanner(
+            result: Self.makeResult(rootPath: "/Volumes/Tablet"), availability: .available
+        )
+        let analyzer = DiskAnalyzer(scanner: scanner)
+        await analyzer.scanDirectory("/Volumes/Tablet")
+        #expect(!analyzer.rootItems.isEmpty)
+
+        scanner.setAvailability(.notResponding)
+        await analyzer.scanDirectory("/Volumes/Tablet")
+
+        #expect(analyzer.unavailability == .notResponding)
+        #expect(analyzer.rootItems.isEmpty)
+        #expect(analyzer.displayedTotalBytes == 0)
+        #expect(scanner.scanCount == 1)
+    }
+
+    @Test("waiting on a slow location shows progress, and a newer scan wins")
+    func slowCheckIsSuperseded() async {
+        let slow = AvailabilityScanner(
+            result: Self.makeResult(rootPath: "/Volumes/Tablet"),
+            availability: .notResponding, holdsCheck: true
+        )
+        let analyzer = DiskAnalyzer(scanner: slow)
+
+        async let firstScan: Void = analyzer.scanDirectory("/Volumes/Tablet")
+        await waitUntil { slow.heldChecks == 1 }
+        #expect(analyzer.isCheckingAvailability)
+        #expect(analyzer.unavailability == nil)
+
+        slow.setAvailability(.available)
+        async let secondScan: Void = analyzer.scanDirectory("/Volumes/Tablet")
+        await waitUntil { slow.heldChecks == 2 }
+        slow.releaseChecks()
+        _ = await (firstScan, secondScan)
+
+        #expect(analyzer.unavailability == nil)
+        #expect(analyzer.isCheckingAvailability == false)
+        #expect(slow.scanCount == 1)
     }
 }
