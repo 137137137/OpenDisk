@@ -112,8 +112,7 @@ struct DiskAnalysisView: View {
             }
             guard !hasInitiallyScanned else { return }
             hasInitiallyScanned = true
-            scanAccess.beginAccess(toPath: rootPath)
-            Task { await analyzer.scanDirectory(rootPath) }
+            Task { await scan(rootPath) }
         }
         .task(id: rootPath) {
             await refreshIsVolumeRoot()
@@ -121,6 +120,9 @@ struct DiskAnalysisView: View {
                 await refreshVolumeCapacity()
                 try? await Task.sleep(for: .seconds(2))
             }
+        }
+        .task(id: analyzer.unavailability) {
+            await rescanWhenResponding()
         }
         .onChange(of: analyzer.isScanning) { _, isScanning in
             guard !isScanning else { return }
@@ -147,7 +149,7 @@ struct DiskAnalysisView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if analyzer.needsFullDiskAccess {
-                Task { await analyzer.scanDirectory(rootPath) }
+                Task { await scan(rootPath) }
             }
         }
         .onChange(of: searchText) {
@@ -728,7 +730,7 @@ struct DiskAnalysisView: View {
             CollectorBar(collector: collector, isTargeted: isCollectorTargeted) { _ in
                 history.reset()
                 currentPath = rootPath
-                Task { await analyzer.scanDirectory(rootPath) }
+                Task { await scan(rootPath) }
             }
         }
         .coordinateSpace(.collectorDrop)
@@ -775,7 +777,7 @@ struct DiskAnalysisView: View {
     private func refresh() {
         metadataStore.removeAll()
         Task {
-            await analyzer.scanDirectory(currentPath.hasPrefix("::") ? rootPath : currentPath)
+            await scan(currentPath.hasPrefix("::") ? rootPath : currentPath)
         }
     }
 
@@ -783,7 +785,7 @@ struct DiskAnalysisView: View {
         metadataStore.removeAll()
         history.reset()
         currentPath = rootPath
-        Task { await analyzer.scanDirectory(rootPath) }
+        Task { await scan(rootPath) }
     }
 
     private var progressFraction: Double? {
@@ -798,6 +800,26 @@ struct DiskAnalysisView: View {
             { DeviceMonitor.volumeCapacity(ofPath: path) }
         ) else { return }
         if capacity != volumeCapacity { volumeCapacity = capacity }
+    }
+
+    private func scan(_ path: String) async {
+        await scanAccess.beginAccessWithoutBlocking(toPath: rootPath)
+        await analyzer.scanDirectory(path)
+    }
+
+    private func rescanWhenResponding() async {
+        guard analyzer.unavailability == .notResponding else { return }
+        let path = rootPath
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            let availability = await VolumeProbe.shared.availability(ofPath: path)
+            guard !Task.isCancelled else { return }
+            if availability != .notResponding {
+                Task { await scan(path) }
+                return
+            }
+        }
     }
 
     private func refreshIsVolumeRoot() async {
@@ -841,7 +863,7 @@ struct DiskAnalysisView: View {
                 }
             } actions: {
                 Button("Try Again") {
-                    Task { await analyzer.scanDirectory(rootPath) }
+                    Task { await scan(rootPath) }
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -866,7 +888,7 @@ struct DiskAnalysisView: View {
                 Text("macOS denied access to this location. Check its permissions, or remove and re-grant it, then rescan.")
             } actions: {
                 Button("Rescan") {
-                    Task { await analyzer.scanDirectory(rootPath) }
+                    Task { await scan(rootPath) }
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -1004,7 +1026,7 @@ struct DiskAnalysisView: View {
     private func showContents(of path: String) -> Bool {
         if analyzer.navigateToPath(path) { return true }
         guard !analyzer.isScanning, !path.hasPrefix("::") else { return false }
-        Task { await analyzer.scanDirectory(path) }
+        Task { await scan(path) }
         return true
     }
 }

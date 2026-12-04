@@ -151,7 +151,7 @@ final class DeviceMonitor {
 
     nonisolated static func mountedVolumes() -> [URL] {
         (FileManager.default.mountedVolumeURLs(
-            includingResourceValuesForKeys: volumeKeys,
+            includingResourceValuesForKeys: [],
             options: [.skipHiddenVolumes]
         ) ?? []).sorted { $0.path < $1.path }
     }

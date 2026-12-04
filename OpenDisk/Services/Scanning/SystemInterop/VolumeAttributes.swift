@@ -28,7 +28,15 @@ enum VolumeAttributes {
         return info.st_dev
     }
 
-    static func browsableMountPointsWithoutWaiting() -> Set<String> {
+    struct Mount: Sendable {
+        let path: String
+        let fileSystem: String
+        let flags: UInt32
+    }
+
+    static let diskFileSystems: Set<String> = ["apfs", "hfs", "exfat", "msdos", "ntfs", "udf", "cd9660"]
+
+    static func mountsWithoutWaiting() -> [Mount] {
         let count = getfsstat(nil, 0, MNT_NOWAIT)
         guard count > 0 else { return [] }
         let empty = statfs()
@@ -41,13 +49,36 @@ enum VolumeAttributes {
             )
         }
         guard filled > 0 else { return [] }
-        var points = Set<String>()
-        for var mount in mounts.prefix(Int(filled))
-        where mount.f_flags & UInt32(MNT_DONTBROWSE) == 0 {
-            points.insert(withUnsafeBytes(of: &mount.f_mntonname) { bytes in
-                String(cString: bytes.bindMemory(to: CChar.self).baseAddress!)
-            })
+        return mounts.prefix(Int(filled)).map { mount in
+            Mount(
+                path: string(mount.f_mntonname),
+                fileSystem: string(mount.f_fstypename),
+                flags: mount.f_flags
+            )
         }
-        return points
+    }
+
+    static func browsableMountPointsWithoutWaiting() -> Set<String> {
+        Set(mountsWithoutWaiting().filter { $0.flags & UInt32(MNT_DONTBROWSE) == 0 }.map(\.path))
+    }
+
+    static func isOnDiskFileSystemWithoutWaiting(_ path: String) -> Bool {
+        isOnDiskFileSystem(path, mounts: mountsWithoutWaiting())
+    }
+
+    static func isOnDiskFileSystem(_ path: String, mounts: [Mount]) -> Bool {
+        let containing = mounts
+            .filter { mount in
+                mount.path == "/" || path == mount.path || path.hasPrefix(mount.path + "/")
+            }
+            .max { $0.path.utf8.count < $1.path.utf8.count }
+        guard let containing else { return false }
+        return diskFileSystems.contains(containing.fileSystem)
+    }
+
+    private static func string<Field>(_ field: Field) -> String {
+        withUnsafeBytes(of: field) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
     }
 }

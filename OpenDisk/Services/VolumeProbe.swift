@@ -1,10 +1,6 @@
 import Darwin
 import Foundation
 
-/// Runs file system calls that can block forever on a network volume whose server
-/// went away. Each call gets its own thread and the caller stops waiting after the
-/// timeout. A stuck call is abandoned, and later calls with the same key reuse it
-/// instead of starting another thread.
 final class VolumeProbe: Sendable {
     typealias Spawn = @Sendable (@escaping @Sendable () -> Void) -> Void
 
@@ -32,7 +28,7 @@ final class VolumeProbe: Sendable {
 
     func run<T: Sendable>(
         _ key: String,
-        timeout: Duration,
+        timeout: Duration?,
         _ work: @escaping @Sendable () -> T
     ) async -> T? {
         let (call, isNew) = calls.withLock { calls -> (Call, Bool) in
@@ -50,8 +46,8 @@ final class VolumeProbe: Sendable {
                 call.finish(value)
             }
         }
-        let remaining = timeout - call.age
-        guard remaining > .zero || call.isFinished else { return nil }
+        let remaining = timeout.map { $0 - call.age }
+        if let remaining, remaining <= .zero, !call.isFinished { return nil }
         guard let value = await call.wait(upTo: remaining) else { return nil }
         return value as? T
     }
@@ -88,7 +84,7 @@ final class VolumeProbe: Sendable {
             for waiter in waiters { waiter.resume(returning: value) }
         }
 
-        func wait(upTo timeout: Duration) async -> (any Sendable)? {
+        func wait(upTo timeout: Duration?) async -> (any Sendable)? {
             let id = state.withLock { state in
                 defer { state.nextWaiterID += 1 }
                 state.pending.insert(state.nextWaiterID)
@@ -108,6 +104,7 @@ final class VolumeProbe: Sendable {
                     case .abandoned:
                         continuation.resume(returning: nil)
                     case .waiting:
+                        guard let timeout else { return }
                         DispatchQueue.global(qos: .utility).asyncAfter(
                             deadline: .now() + timeout.timeInterval
                         ) { [self] in
@@ -158,7 +155,7 @@ enum VolumeAvailability: Equatable, Sendable {
 extension VolumeProbe {
     func availability(
         ofPath path: String,
-        timeout: Duration = VolumeProbe.timeout,
+        timeout: Duration? = VolumeProbe.timeout,
         check: @escaping @Sendable (String) -> VolumeAvailability = VolumeAvailability.check
     ) async -> VolumeAvailability {
         await run("availability:" + path, timeout: timeout) { check(path) } ?? .notResponding

@@ -292,4 +292,35 @@ struct VolumeAvailabilityTests {
     func mountTableIncludesBootVolume() {
         #expect(VolumeAttributes.browsableMountPointsWithoutWaiting().contains("/"))
     }
+
+    @Test("only locations on disk file systems are waited on without a time limit")
+    func diskFileSystemsAreToldApartFromNetworkOnes() {
+        let mounts = [
+            VolumeAttributes.Mount(path: "/", fileSystem: "apfs", flags: 0),
+            VolumeAttributes.Mount(path: "/Volumes/Backup", fileSystem: "exfat", flags: 0),
+            VolumeAttributes.Mount(path: "/Volumes/Tablet", fileSystem: "macfuse", flags: UInt32(MNT_LOCAL)),
+            VolumeAttributes.Mount(path: "/Volumes/Share", fileSystem: "smbfs", flags: 0),
+        ]
+
+        #expect(VolumeAttributes.isOnDiskFileSystem("/", mounts: mounts))
+        #expect(VolumeAttributes.isOnDiskFileSystem("/Users/me/Documents", mounts: mounts))
+        #expect(VolumeAttributes.isOnDiskFileSystem("/Volumes/Backup/Photos", mounts: mounts))
+        #expect(!VolumeAttributes.isOnDiskFileSystem("/Volumes/Tablet", mounts: mounts))
+        #expect(!VolumeAttributes.isOnDiskFileSystem("/Volumes/Share/Movies", mounts: mounts))
+        #expect(!VolumeAttributes.isOnDiskFileSystem("/Volumes/Share", mounts: []))
+        #expect(VolumeAttributes.isOnDiskFileSystemWithoutWaiting("/"))
+    }
+
+    @Test("a check with no time limit waits for a slow answer")
+    func unlimitedCheckWaits() async {
+        let probe = VolumeProbe()
+
+        let availability = await probe.availability(ofPath: "/Users/me/Documents", timeout: nil) { _ in
+            Thread.sleep(forTimeInterval: 0.3)
+            return .available
+        }
+
+        #expect(availability == .available)
+        #expect(probe.pendingCallCount == 0)
+    }
 }

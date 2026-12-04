@@ -56,7 +56,8 @@ final class ScanEngine: DiskScanning {
     }
 
     func availability(of path: String) async -> VolumeAvailability {
-        await VolumeProbe.shared.availability(ofPath: path)
+        let timeout = VolumeAttributes.isOnDiskFileSystemWithoutWaiting(path) ? nil : VolumeProbe.timeout
+        return await VolumeProbe.shared.availability(ofPath: path, timeout: timeout)
     }
 
     func scan(
