@@ -60,6 +60,9 @@ struct ContentView: View {
         .onChange(of: deviceMonitor.devices, initial: true) {
             selectInitialLocation()
         }
+        .onChange(of: storedFolders, initial: true) {
+            if !ScanAccess.isSandboxed { deviceMonitor.watchFolders(savedFolderPaths) }
+        }
         .environment(scanAccess)
         .environment(\.sidebarFolders, sidebarFolders)
     }
@@ -135,7 +138,7 @@ struct ContentView: View {
                 .map { folder(path: $0.path, name: $0.name) }
         }
         return savedFolderPaths
-            .filter { !devicePaths.contains($0) && FileManager.default.fileExists(atPath: $0) }
+            .filter { !devicePaths.contains($0) && !deviceMonitor.missingFolders.contains($0) }
             .map { folder(path: $0, name: nil) }
     }
 
@@ -172,7 +175,7 @@ struct ContentView: View {
         }
 
         if let device = deviceMonitor.devices.first(where: { $0.path == path }) {
-            guard ScanAccess.isSandboxed, !scanAccess.isGranted(device.path) else {
+            guard ScanAccess.isSandboxed, !scanAccess.isGranted(device.path), device.isResponding else {
                 active = device
                 return
             }

@@ -112,16 +112,17 @@ struct DiskAnalysisView: View {
             }
             guard !hasInitiallyScanned else { return }
             hasInitiallyScanned = true
-            isVolumeRoot = (try? URL(fileURLWithPath: rootPath)
-                .resourceValues(forKeys: [.isVolumeKey]))?.isVolume ?? false
-            scanAccess.beginAccess(toPath: rootPath)
-            Task { await analyzer.scanDirectory(rootPath) }
+            Task { await scan(rootPath) }
         }
         .task(id: rootPath) {
+            await refreshIsVolumeRoot()
             while !Task.isCancelled {
                 await refreshVolumeCapacity()
                 try? await Task.sleep(for: .seconds(2))
             }
+        }
+        .task(id: analyzer.unavailability) {
+            await rescanWhenResponding()
         }
         .onChange(of: analyzer.isScanning) { _, isScanning in
             guard !isScanning else { return }
@@ -148,7 +149,7 @@ struct DiskAnalysisView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if analyzer.needsFullDiskAccess {
-                Task { await analyzer.scanDirectory(rootPath) }
+                Task { await scan(rootPath) }
             }
         }
         .onChange(of: searchText) {
@@ -255,7 +256,7 @@ struct DiskAnalysisView: View {
                         .help("This scan skips the items listed under Excluded from Scans in Settings. Their sizes are not counted.")
                     }
                 }
-            } else if analyzer.isScanning {
+            } else if analyzer.isScanning || analyzer.isCheckingAvailability {
                 ProgressView("Preparing scan…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -729,7 +730,7 @@ struct DiskAnalysisView: View {
             CollectorBar(collector: collector, isTargeted: isCollectorTargeted) { _ in
                 history.reset()
                 currentPath = rootPath
-                Task { await analyzer.scanDirectory(rootPath) }
+                Task { await scan(rootPath) }
             }
         }
         .coordinateSpace(.collectorDrop)
@@ -776,7 +777,7 @@ struct DiskAnalysisView: View {
     private func refresh() {
         metadataStore.removeAll()
         Task {
-            await analyzer.scanDirectory(currentPath.hasPrefix("::") ? rootPath : currentPath)
+            await scan(currentPath.hasPrefix("::") ? rootPath : currentPath)
         }
     }
 
@@ -784,7 +785,7 @@ struct DiskAnalysisView: View {
         metadataStore.removeAll()
         history.reset()
         currentPath = rootPath
-        Task { await analyzer.scanDirectory(rootPath) }
+        Task { await scan(rootPath) }
     }
 
     private var progressFraction: Double? {
@@ -794,10 +795,41 @@ struct DiskAnalysisView: View {
 
     private func refreshVolumeCapacity() async {
         let path = rootPath
-        let capacity = await Task.detached(priority: .utility) {
-            DeviceMonitor.volumeCapacity(ofPath: path)
-        }.value
+        guard let capacity = await VolumeProbe.shared.run(
+            "capacity:" + path, timeout: VolumeProbe.timeout,
+            { DeviceMonitor.volumeCapacity(ofPath: path) }
+        ) else { return }
         if capacity != volumeCapacity { volumeCapacity = capacity }
+    }
+
+    private func scan(_ path: String) async {
+        await scanAccess.beginAccessWithoutBlocking(toPath: rootPath)
+        await analyzer.scanDirectory(path)
+    }
+
+    private func rescanWhenResponding() async {
+        guard analyzer.unavailability == .notResponding else { return }
+        let path = rootPath
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            let availability = await VolumeProbe.shared.availability(ofPath: path)
+            guard !Task.isCancelled else { return }
+            if availability != .notResponding {
+                Task { await scan(path) }
+                return
+            }
+        }
+    }
+
+    private func refreshIsVolumeRoot() async {
+        let path = rootPath
+        let isVolume = await VolumeProbe.shared.run(
+            "is-volume:" + path, timeout: VolumeProbe.timeout
+        ) {
+            (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isVolumeKey]))?.isVolume ?? false
+        }
+        if let isVolume { isVolumeRoot = isVolume }
     }
 
     private var windowTitle: String {
@@ -816,7 +848,26 @@ struct DiskAnalysisView: View {
 
     @ViewBuilder
     private var emptyStateView: some View {
-        if analyzer.needsFullDiskAccess {
+        if let unavailability = analyzer.unavailability {
+            ContentUnavailableView {
+                if unavailability == .notResponding {
+                    Label("Location Not Responding", systemImage: "externaldrive.badge.exclamationmark")
+                } else {
+                    Label("Location Not Available", systemImage: "externaldrive.badge.xmark")
+                }
+            } description: {
+                if unavailability == .notResponding {
+                    Text("\(rootName) isn't responding. If it's a network volume, make sure the server or device is on and connected, then try again. You can also choose another location in the sidebar.")
+                } else {
+                    Text("OpenDisk can't open \(rootName). It may have been disconnected or ejected. Reconnect it and try again, or choose another location in the sidebar.")
+                }
+            } actions: {
+                Button("Try Again") {
+                    Task { await scan(rootPath) }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        } else if analyzer.needsFullDiskAccess {
             ContentUnavailableView {
                 Label("Full Disk Access Required", systemImage: "exclamationmark.shield")
             } description: {
@@ -837,7 +888,7 @@ struct DiskAnalysisView: View {
                 Text("macOS denied access to this location. Check its permissions, or remove and re-grant it, then rescan.")
             } actions: {
                 Button("Rescan") {
-                    Task { await analyzer.scanDirectory(rootPath) }
+                    Task { await scan(rootPath) }
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -975,7 +1026,7 @@ struct DiskAnalysisView: View {
     private func showContents(of path: String) -> Bool {
         if analyzer.navigateToPath(path) { return true }
         guard !analyzer.isScanning, !path.hasPrefix("::") else { return false }
-        Task { await analyzer.scanDirectory(path) }
+        Task { await scan(path) }
         return true
     }
 }

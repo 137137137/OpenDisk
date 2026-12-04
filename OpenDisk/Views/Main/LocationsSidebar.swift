@@ -91,9 +91,11 @@ private struct LocationRow: View {
     let needsAccess: Bool
     var folderSize: Int64? = nil
 
+    @State private var resolvedIcon: NSImage?
+
     var body: some View {
         HStack(alignment: .top, spacing: 7) {
-            Image(nsImage: FileIcon.icon(for: location.path))
+            Image(nsImage: icon)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 18, height: 18)
@@ -122,7 +124,12 @@ private struct LocationRow: View {
                         .lineLimit(1)
                 }
 
-                if location.totalBytes > 0 {
+                if !location.isResponding {
+                    Text("Not responding")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if location.totalBytes > 0 {
                     Gauge(value: Double(location.usedBytes), in: 0...Double(location.totalBytes)) {
                         EmptyView()
                     }
@@ -141,8 +148,34 @@ private struct LocationRow: View {
                 }
             }
         }
-        .padding(.vertical, location.totalBytes > 0 || folderSize != nil ? 3 : 0)
+        .padding(.vertical, location.totalBytes > 0 || folderSize != nil || !location.isResponding ? 3 : 0)
         .help(location.path)
         .accessibilityElement(children: .combine)
+        .task(id: IconRequest(path: location.path, isResponding: location.isResponding)) {
+            await loadIcon()
+        }
     }
+
+    private var icon: NSImage {
+        resolvedIcon
+            ?? FileIcon.cached(for: location.path)
+            ?? (location.totalBytes > 0 || !location.isResponding ? FileIcon.volume : FileIcon.folder)
+    }
+
+    private func loadIcon() async {
+        let path = location.path
+        guard location.isResponding, FileIcon.cached(for: path) == nil else { return }
+        let loaded = await VolumeProbe.shared.run(
+            "icon:" + path, timeout: VolumeProbe.timeout
+        ) { () -> Bool in
+            _ = FileIcon.icon(for: path)
+            return true
+        }
+        if loaded == true { resolvedIcon = FileIcon.cached(for: path) }
+    }
+}
+
+private struct IconRequest: Equatable {
+    let path: String
+    let isResponding: Bool
 }

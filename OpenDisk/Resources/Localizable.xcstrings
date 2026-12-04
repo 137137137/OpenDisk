@@ -929,6 +929,238 @@
         }
       }
     },
+    "%@ isn't responding. If it's a network volume, make sure the server or device is on and connected, then try again. You can also choose another location in the sidebar." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ لا يستجيب. إذا كان وحدة تخزين على الشبكة، فتأكد من أن الخادم أو الجهاز قيد التشغيل ومتصل، ثم أعد المحاولة. يمكنك أيضًا اختيار موقع آخر من الشريط الجانبي."
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no respon. Si és un volum de xarxa, comprova que el servidor o el dispositiu estigui engegat i connectat, i torna-ho a provar. També pots triar una altra ubicació a la barra lateral."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ neodpovídá. Pokud jde o síťový svazek, zkontrolujte, že je server nebo zařízení zapnuté a připojené, a zkuste to znovu. Můžete také vybrat jiné umístění na bočním panelu."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ svarer ikke. Hvis det er en netværksenhed, skal du sikre dig, at serveren eller enheden er tændt og forbundet, og derefter prøve igen. Du kan også vælge en anden placering i indholdsoversigten."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reagiert nicht. Wenn es sich um ein Netzwerkvolume handelt, prüfe, ob der Server oder das Gerät eingeschaltet und verbunden ist, und versuche es dann erneut. Du kannst auch in der Seitenleiste einen anderen Ort auswählen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το %@ δεν αποκρίνεται. Αν πρόκειται για τόμο δικτύου, βεβαιωθείτε ότι ο διακομιστής ή η συσκευή είναι ενεργοποιημένη και συνδεδεμένη και, στη συνέχεια, δοκιμάστε ξανά. Μπορείτε επίσης να επιλέξετε άλλη τοποθεσία στην πλαϊνή στήλη."
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ isn't responding. If it's a network volume, make sure the server or device is on and connected, then try again. You can also choose another location in the sidebar."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ isn't responding. If it's a network volume, make sure the server or device is on and connected, then try again. You can also choose another location in the sidebar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no responde. Si es un volumen de red, comprueba que el servidor o el dispositivo esté encendido y conectado, y vuelve a intentarlo. También puedes elegir otra ubicación en la barra lateral."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no responde. Si es un volumen de red, verifica que el servidor o el dispositivo esté encendido y conectado, y vuelve a intentarlo. También puedes elegir otra ubicación en la barra lateral."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ei vastaa. Jos kyseessä on verkkotaltio, varmista, että palvelin tai laite on päällä ja yhdistetty, ja yritä sitten uudelleen. Voit myös valita sivupalkista toisen sijainnin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne répond pas. S’il s’agit d’un volume réseau, vérifiez que le serveur ou l’appareil est allumé et connecté, puis réessayez. Vous pouvez aussi choisir un autre emplacement dans la barre latérale."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne répond pas. S’il s’agit d’un volume réseau, vérifiez que le serveur ou l’appareil est allumé et connecté, puis réessayez. Vous pouvez aussi choisir un autre emplacement dans la barre latérale."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ לא מגיב. אם זהו כרך רשת, יש לוודא שהשרת או המכשיר מופעלים ומחוברים, ולנסות שוב. אפשר גם לבחור מיקום אחר בסרגל הצד."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ जवाब नहीं दे रहा है। अगर यह नेटवर्क वॉल्यूम है, तो पक्का करें कि सर्वर या डिवाइस चालू और कनेक्टेड है, फिर दोबारा कोशिश करें। आप साइडबार में कोई दूसरी लोकेशन भी चुन सकते हैं।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne odgovara. Ako je riječ o mrežnom volumenu, provjerite je li poslužitelj ili uređaj uključen i povezan, a zatim pokušajte ponovno. Možete i odabrati drugu lokaciju u rubnom stupcu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nem válaszol. Ha hálózati kötetről van szó, ellenőrizze, hogy a szerver vagy az eszköz be van-e kapcsolva és csatlakozik-e, majd próbálja újra. Másik helyet is választhat az oldalsávon."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tidak merespons. Jika ini volume jaringan, pastikan server atau perangkatnya menyala dan terhubung, lalu coba lagi. Anda juga bisa memilih lokasi lain di bar samping."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non risponde. Se è un volume di rete, assicurati che il server o il dispositivo sia acceso e connesso, quindi riprova. Puoi anche scegliere un’altra posizione nella barra laterale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ が応答しません。ネットワークボリュームの場合は、サーバまたはデバイスの電源が入っていて接続されていることを確認してから、もう一度お試しください。サイドバーで別の場所を選択することもできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이(가) 응답하지 않습니다. 네트워크 볼륨인 경우 서버나 기기가 켜져 있고 연결되어 있는지 확인한 다음 다시 시도하십시오. 사이드바에서 다른 위치를 선택할 수도 있습니다."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tidak bertindak balas. Jika ini volum rangkaian, pastikan pelayan atau peranti dihidupkan dan disambungkan, kemudian cuba lagi. Anda juga boleh memilih lokasi lain dalam bar sisi."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ svarer ikke. Hvis det er et nettverksvolum, må du kontrollere at serveren eller enheten er slått på og tilkoblet, og deretter prøve igjen. Du kan også velge en annen plassering i sidepanelet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reageert niet. Als het een netwerkvolume is, controleer dan of de server of het apparaat aan staat en verbonden is en probeer het opnieuw. Je kunt ook een andere locatie kiezen in de navigatiekolom."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nie odpowiada. Jeśli to wolumin sieciowy, upewnij się, że serwer lub urządzenie jest włączone i połączone, a następnie spróbuj ponownie. Możesz też wybrać inne miejsce na pasku bocznym."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não está respondendo. Se for um volume de rede, verifique se o servidor ou o dispositivo está ligado e conectado e tente novamente. Você também pode escolher outro local na barra lateral."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não responde. Se for um volume de rede, verifique se o servidor ou o dispositivo está ligado e com ligação à rede e tente novamente. Também pode escolher outra localização na barra lateral."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nu răspunde. Dacă este un volum de rețea, asigurați-vă că serverul sau dispozitivul este pornit și conectat, apoi încercați din nou. Puteți alege și o altă locație din bara laterală."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ не отвечает. Если это сетевой том, убедитесь, что сервер или устройство включены и подключены, и повторите попытку. Также можно выбрать другое место в боковом меню."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ neodpovedá. Ak ide o sieťový zväzok, skontrolujte, či je server alebo zariadenie zapnuté a pripojené, a skúste to znova. Môžete tiež vybrať iné umiestnenie v bočnom paneli."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ svarar inte. Om det är en nätverksvolym kontrollerar du att servern eller enheten är påslagen och ansluten och försöker sedan igen. Du kan också välja en annan plats i sidofältet."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ไม่ตอบสนอง หากเป็นโวลุ่มเครือข่าย ให้ตรวจสอบว่าเซิร์ฟเวอร์หรืออุปกรณ์เปิดอยู่และเชื่อมต่ออยู่ แล้วลองอีกครั้ง หรือคุณสามารถเลือกตำแหน่งอื่นในแถบด้านข้างได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yanıt vermiyor. Bir ağ birimiyse sunucunun veya aygıtın açık ve bağlı olduğundan emin olun, sonra yeniden deneyin. Kenar çubuğundan başka bir konum da seçebilirsiniz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ не відповідає. Якщо це мережевий том, переконайтеся, що сервер або пристрій увімкнено й під’єднано, а потім спробуйте ще раз. Також можна вибрати інше розташування на бічній панелі."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không phản hồi. Nếu đây là ổ đĩa mạng, hãy đảm bảo máy chủ hoặc thiết bị đang bật và được kết nối, sau đó thử lại. Bạn cũng có thể chọn vị trí khác trong thanh bên."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」沒有回應。如果這是網絡卷宗，請確認伺服器或裝置已開啟並已連接，然後再試一次。你也可以在側邊欄中選擇其他位置。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”无响应。如果这是网络宗卷，请确认服务器或设备已开启并已连接，然后重试。你也可以在边栏中选择其他位置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」沒有回應。如果這是網路卷宗，請確認伺服器或裝置已開啟並已連線，然後再試一次。你也可以在側邊欄中選擇其他位置。"
+          }
+        }
+      }
+    },
     "%@ · %@%%" : {
       "localizations" : {
         "ar" : {
@@ -27194,6 +27426,470 @@
         }
       }
     },
+    "Location Not Available" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الموقع غير متاح"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicació no està disponible"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umístění není dostupné"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placeringen er ikke tilgængelig"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ort nicht verfügbar"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η τοποθεσία δεν είναι διαθέσιμη"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location Not Available"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location Not Available"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación no está disponible"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación no está disponible"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sijainti ei ole käytettävissä"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emplacement indisponible"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emplacement non disponible"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המיקום לא זמין"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लोकेशन उपलब्ध नहीं है"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokacija nije dostupna"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A hely nem érhető el"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi Tidak Tersedia"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posizione non disponibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場所を利用できません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치를 사용할 수 없음"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi Tidak Tersedia"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plasseringen er ikke tilgjengelig"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locatie niet beschikbaar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miejsce niedostępne"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local indisponível"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Localização indisponível"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locația nu este disponibilă"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Место недоступно"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umiestnenie nie je dostupné"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platsen är inte tillgänglig"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตำแหน่งไม่พร้อมใช้งาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum Kullanılamıyor"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Розташування недоступне"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí không khả dụng"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置無法使用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置不可用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置無法使用"
+          }
+        }
+      }
+    },
+    "Location Not Responding" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الموقع لا يستجيب"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicació no respon"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umístění neodpovídá"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placeringen svarer ikke"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ort reagiert nicht"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η τοποθεσία δεν αποκρίνεται"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location Not Responding"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location Not Responding"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación no responde"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación no responde"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sijainti ei vastaa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’emplacement ne répond pas"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’emplacement ne répond pas"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המיקום לא מגיב"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लोकेशन जवाब नहीं दे रही"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokacija ne odgovara"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A hely nem válaszol"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi Tidak Merespons"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La posizione non risponde"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場所が応答しません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치가 응답하지 않음"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi Tidak Bertindak Balas"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plasseringen svarer ikke"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locatie reageert niet"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miejsce nie odpowiada"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O local não está respondendo"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A localização não responde"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locația nu răspunde"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Место не отвечает"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umiestnenie neodpovedá"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platsen svarar inte"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตำแหน่งไม่ตอบสนอง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum Yanıt Vermiyor"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Розташування не відповідає"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí không phản hồi"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置沒有回應"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置无响应"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置沒有回應"
+          }
+        }
+      }
+    },
     "Locations" : {
       "localizations" : {
         "ar" : {
@@ -32298,6 +32994,238 @@
         }
       }
     },
+    "Not responding" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستجيب"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No respon"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neodpovídá"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svarer ikke"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reagiert nicht"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν αποκρίνεται"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not responding"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not responding"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No responde"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No responde"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei vastaa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne répond pas"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne répond pas"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא מגיב"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जवाब नहीं दे रहा"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne odgovara"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nem válaszol"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak merespons"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non risponde"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "応答なし"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "응답 없음"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak bertindak balas"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svarer ikke"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reageert niet"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie odpowiada"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não está respondendo"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não responde"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu răspunde"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не отвечает"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neodpovedá"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svarar inte"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ตอบสนอง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt vermiyor"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не відповідає"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không phản hồi"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有回應"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无响应"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有回應"
+          }
+        }
+      }
+    },
     "Nothing is excluded." : {
       "localizations" : {
         "ar" : {
@@ -34385,6 +35313,238 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首次掃描此磁碟時，OpenDisk 會要求取用權限。"
+          }
+        }
+      }
+    },
+    "OpenDisk can't open %@. It may have been disconnected or ejected. Reconnect it and try again, or choose another location in the sidebar." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتعذر على OpenDisk فتح %@. ربما تم قطع اتصاله أو إخراجه. أعد توصيله وحاول مرة أخرى، أو اختر موقعًا آخر من الشريط الجانبي."
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk no pot obrir %@. És possible que s’hagi desconnectat o expulsat. Torna’l a connectar i torna-ho a provar, o tria una altra ubicació a la barra lateral."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk nemůže otevřít %@. Možná bylo odpojeno nebo vysunuto. Znovu ho připojte a zkuste to znovu, nebo vyberte jiné umístění na bočním panelu."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk kan ikke åbne %@. Den er muligvis blevet afbrudt eller skubbet ud. Tilslut den igen, og prøv igen, eller vælg en anden placering i indholdsoversigten."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk kann %@ nicht öffnen. Möglicherweise wurde die Verbindung getrennt oder das Volume ausgeworfen. Verbinde es erneut und versuche es noch einmal oder wähle in der Seitenleiste einen anderen Ort aus."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenDisk δεν μπορεί να ανοίξει το %@. Ίσως έχει αποσυνδεθεί ή εξαχθεί. Συνδέστε το ξανά και δοκιμάστε ξανά ή επιλέξτε άλλη τοποθεσία στην πλαϊνή στήλη."
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk can't open %@. It may have been disconnected or ejected. Reconnect it and try again, or choose another location in the sidebar."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk can't open %@. It may have been disconnected or ejected. Reconnect it and try again, or choose another location in the sidebar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk no puede abrir %@. Puede que se haya desconectado o expulsado. Vuelve a conectarlo e inténtalo de nuevo, o elige otra ubicación en la barra lateral."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk no puede abrir %@. Es posible que se haya desconectado o expulsado. Vuelve a conectarlo e inténtalo de nuevo, o elige otra ubicación en la barra lateral."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk ei voi avata kohdetta %@. Sen yhteys on ehkä katkaistu tai se on poistettu. Yhdistä se uudelleen ja yritä uudelleen, tai valitse sivupalkista toinen sijainti."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk ne peut pas ouvrir %@. Il a peut-être été déconnecté ou éjecté. Reconnectez-le et réessayez, ou choisissez un autre emplacement dans la barre latérale."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk ne peut pas ouvrir %@. Il a peut-être été déconnecté ou éjecté. Reconnectez-le et réessayez, ou choisissez un autre emplacement dans la barre latérale."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ל-OpenDisk אין אפשרות לפתוח את %@. ייתכן שהחיבור אליו נותק או שהוא הוצא. יש לחבר אותו מחדש ולנסות שוב, או לבחור מיקום אחר בסרגל הצד."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk %@ को नहीं खोल सकता। हो सकता है वह डिस्कनेक्ट या इजेक्ट हो गया हो। उसे फिर से कनेक्ट करके दोबारा कोशिश करें, या साइडबार में कोई दूसरी लोकेशन चुनें।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk ne može otvoriti %@. Možda je odspojen ili izbačen. Ponovno ga povežite i pokušajte ponovno ili odaberite drugu lokaciju u rubnom stupcu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenDisk nem tudja megnyitni a következőt: %@. Lehet, hogy le lett választva vagy ki lett adva. Csatlakoztassa újra, és próbálja újra, vagy válasszon másik helyet az oldalsávon."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk tidak dapat membuka %@. Mungkin sudah terputus atau dikeluarkan. Hubungkan kembali lalu coba lagi, atau pilih lokasi lain di bar samping."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk non riesce ad aprire %@. Potrebbe essere stato scollegato o espulso. Ricollegalo e riprova, oppure scegli un’altra posizione nella barra laterale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk は %@ を開けません。接続が解除されたか、取り出された可能性があります。もう一度接続してからやり直すか、サイドバーで別の場所を選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk가 %@을(를) 열 수 없습니다. 연결이 해제되었거나 추출되었을 수 있습니다. 다시 연결한 후 다시 시도하거나 사이드바에서 다른 위치를 선택하십시오."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk tidak dapat membuka %@. Ia mungkin telah diputuskan atau dikeluarkan. Sambungkan semula dan cuba lagi, atau pilih lokasi lain dalam bar sisi."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk kan ikke åpne %@. Den kan ha blitt koblet fra eller løst ut. Koble den til igjen og prøv på nytt, eller velg en annen plassering i sidepanelet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk kan %@ niet openen. Mogelijk is de verbinding verbroken of is het volume verwijderd. Sluit het opnieuw aan en probeer het nogmaals, of kies een andere locatie in de navigatiekolom."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk nie może otworzyć %@. Mogło zostać odłączone lub wysunięte. Podłącz je ponownie i spróbuj jeszcze raz albo wybierz inne miejsce na pasku bocznym."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenDisk não consegue abrir %@. Ele pode ter sido desconectado ou ejetado. Conecte-o novamente e tente de novo, ou escolha outro local na barra lateral."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenDisk não consegue abrir %@. Pode ter sido desligado ou ejetado. Volte a ligá-lo e tente novamente, ou escolha outra localização na barra lateral."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk nu poate deschide %@. Este posibil să fi fost deconectat sau scos. Reconectați-l și încercați din nou sau alegeți o altă locație din bara laterală."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk не удается открыть %@. Возможно, он был отключен или извлечен. Подключите его снова и повторите попытку или выберите другое место в боковом меню."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk nemôže otvoriť %@. Možno bolo odpojené alebo vysunuté. Znova ho pripojte a skúste to znova, alebo vyberte iné umiestnenie v bočnom paneli."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk kan inte öppna %@. Den kan ha kopplats från eller matats ut. Anslut den igen och försök på nytt, eller välj en annan plats i sidofältet."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk ไม่สามารถเปิด %@ ได้ อาจถูกตัดการเชื่อมต่อหรือถูกนำออกแล้ว ให้เชื่อมต่ออีกครั้งแล้วลองใหม่ หรือเลือกตำแหน่งอื่นในแถบด้านข้าง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk %@ öğesini açamıyor. Bağlantısı kesilmiş veya çıkarılmış olabilir. Yeniden bağlayıp tekrar deneyin ya da kenar çubuğundan başka bir konum seçin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk не може відкрити %@. Можливо, його було від’єднано або вийнято. Під’єднайте його знову й повторіть спробу або виберіть інше розташування на бічній панелі."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk không thể mở %@. Có thể ổ đã bị ngắt kết nối hoặc đã bị đẩy ra. Hãy kết nối lại và thử lại, hoặc chọn vị trí khác trong thanh bên."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 無法打開「%@」。它可能已中斷連接或已退出。請重新連接後再試一次，或在側邊欄中選擇其他位置。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 无法打开“%@”。它可能已断开连接或已被推出。请重新连接后重试，或在边栏中选择其他位置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 無法打開「%@」。它可能已中斷連線或已退出。請重新連線後再試一次，或在側邊欄中選擇其他位置。"
           }
         }
       }
@@ -50625,6 +51785,238 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "垃圾桶"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة المحاولة"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torna-ho a provar"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkusit znovu"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv igen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δοκιμή ξανά"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yritä uudelleen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ניסיון חוזר"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दोबारा कोशिश करें"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokušaj ponovno"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Újra"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coba Lagi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprova"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度試す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시도"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuba Lagi"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv igjen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probeer opnieuw"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spróbuj ponownie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentar Novamente"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentar novamente"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Încercați din nou"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторить"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skúsiť znova"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Försök igen"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลองอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden Dene"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спробувати ще раз"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thử lại"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試一次"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試一次"
           }
         }
       }

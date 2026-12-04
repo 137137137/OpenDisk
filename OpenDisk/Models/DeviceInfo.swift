@@ -8,6 +8,7 @@ struct DeviceInfo: Identifiable, Hashable, Sendable {
     let path: String
     let totalBytes: Int64
     let availableBytes: Int64
+    var isResponding = true
 
     var usedBytes: Int64 { totalBytes - availableBytes }
 
@@ -17,6 +18,12 @@ struct DeviceInfo: Identifiable, Hashable, Sendable {
 
     var formattedUsedStorage: String {
         ByteFormatter.formatDecimalNoFraction(usedBytes)
+    }
+
+    func notResponding() -> DeviceInfo {
+        var copy = self
+        copy.isResponding = false
+        return copy
     }
 }
 

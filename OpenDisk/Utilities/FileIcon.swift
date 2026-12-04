@@ -14,6 +14,12 @@ enum FileIcon {
     nonisolated(unsafe) static let folder = NSWorkspace.shared.icon(for: .folder)
     #endif
 
+    #if compiler(>=6.2)
+    static let volume = NSWorkspace.shared.icon(for: .volume)
+    #else
+    nonisolated(unsafe) static let volume = NSWorkspace.shared.icon(for: .volume)
+    #endif
+
     private static let rowPointSize: CGFloat = 22
 
     static func icon(for path: String) -> NSImage {
