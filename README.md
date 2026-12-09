@@ -67,6 +67,8 @@ Rescanning the same drive with OpenDisk is 20 to 28 times faster than the first 
 
 **Does it send any data?** No. The downloaded version checks opendisk.app for updates, and that's the only network request it makes. There are no analytics or accounts.
 
+**Can other tools read my scans?** Yes. OpenDisk keeps your last scan of each location on disk, in a [documented format](docs/scan-cache-format.md). For example, [opendisk-mcp](https://github.com/mattvicemusic/opendisk-mcp) lets AI assistants like Claude answer questions about your disk from it.
+
 ## Build from source
 
 You need Xcode 16 or later. Xcode 26 or later enables the macOS 26 features (Liquid Glass, scroll edge effects).
