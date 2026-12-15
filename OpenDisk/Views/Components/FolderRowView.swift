@@ -98,6 +98,7 @@ struct FolderRowView: View {
     var selectionFiles: [CollectedFile] = []
     var sizeFraction: Double? = nil
     var onQuickLook: ((FolderItem) -> Void)? = nil
+    var keepOnlyAction: (() -> Void)? = nil
     let onSelect: () -> Void
     let onOpen: () -> Void
 
@@ -229,6 +230,9 @@ struct FolderRowView: View {
             if !ProtectedPaths.isProtected(item.path) {
                 Button("Add to Collector") { collector.add(CollectedFile(item)) }
             }
+            if let keepOnlyAction {
+                Button("Keep This Copy, Collect the Others", action: keepOnlyAction)
+            }
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([fileURL])
             }
@@ -343,6 +347,12 @@ struct FolderRowView: View {
                     Label("Add to Collector", systemImage: "trash")
                 }
                 .disabled(ProtectedPaths.isProtected(item.path))
+            }
+
+            if let keepOnlyAction {
+                Button(action: keepOnlyAction) {
+                    Label("Keep This Copy, Collect the Others", systemImage: "checkmark.circle")
+                }
             }
 
             Divider()

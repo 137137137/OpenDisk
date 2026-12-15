@@ -21,6 +21,7 @@ struct DiskAnalysisView: View {
     @State private var hasInitiallyScanned = false
     @State private var searchText = ""
     @State private var searchPresented = false
+    @State private var showsDuplicates = false
     @State private var selectedPaths = Set<String>()
     @State private var selectionAnchor: String?
     @State private var quickLookURL: URL?
@@ -72,7 +73,7 @@ struct DiskAnalysisView: View {
                 ControlGroup {
                     Button("Back", systemImage: "chevron.backward", action: goBack)
                         .keyboardShortcut("[", modifiers: .command)
-                        .disabled(parentPath == nil)
+                        .disabled(parentPath == nil && !showsDuplicates)
                         .help("Go up one level (⌘[ or ⌘↑)")
                     Button("Forward", systemImage: "chevron.forward", action: goForward)
                         .keyboardShortcut("]", modifiers: .command)
@@ -80,6 +81,16 @@ struct DiskAnalysisView: View {
                         .help("Go back into the folder you just left (⌘])")
                 }
                 .controlGroupStyle(.navigation)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button(
+                    "Duplicates",
+                    systemImage: showsDuplicates ? "square.fill.on.square.fill" : "square.on.square",
+                    action: toggleDuplicates
+                )
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+                .disabled(!showsDuplicates && !analyzer.canFindDuplicates)
+                .help(showsDuplicates ? "Hide Duplicates (⇧⌘D)" : "Find duplicate files in this folder (⇧⌘D)")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Refresh", systemImage: "arrow.clockwise", action: rescanFromTop)
@@ -153,6 +164,7 @@ struct DiskAnalysisView: View {
             }
         }
         .onChange(of: searchText) {
+            if isSearchActive { exitDuplicates() }
             analyzer.updateSearch(query: searchText, scope: .all)
             selectedPaths.removeAll()
             selectionAnchor = nil
@@ -166,7 +178,11 @@ struct DiskAnalysisView: View {
             guard let pendingReveal, analyzer.isScanning else { return }
             reveal(pendingReveal)
         }
+        .onChange(of: analyzer.duplicatesPath) { _, path in
+            if path == nil { showsDuplicates = false }
+        }
         .onChange(of: currentPath) {
+            exitDuplicates()
             pendingReveal = nil
             metadataStore.removeAll()
             selectedPaths.removeAll()
@@ -202,7 +218,7 @@ struct DiskAnalysisView: View {
                 .accessibilityHidden(true)
             Button("Enclosing Folder", action: goBack)
                 .keyboardShortcut(.upArrow, modifiers: .command)
-                .disabled(parentPath == nil)
+                .disabled(parentPath == nil && !showsDuplicates)
                 .opacity(0)
                 .accessibilityHidden(true)
             ForEach(KeyAction.allCases) { action in
@@ -270,8 +286,21 @@ struct DiskAnalysisView: View {
         !searchText.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
+    private var visibleDuplicateGroups: [DuplicateGroup] {
+        let collected = collector.pathSet
+        return analyzer.duplicateGroups.compactMap { group in
+            let remaining = group.files.filter { !collected.contains($0.path) }
+            guard remaining.count > 1 else { return nil }
+            let visible = DuplicateGroup(id: group.id, logicalSize: group.logicalSize, files: remaining)
+            return visible.reclaimableBytes > 0 ? visible : nil
+        }
+    }
+
     private var visibleItems: [FolderItem] {
         let collected = collector.pathSet
+        if showsDuplicates {
+            return visibleDuplicateGroups.flatMap { $0.files.map(DuplicatesView.item(for:)) }
+        }
         if isSearchActive {
             return analyzer.searchResults.filter { !collected.contains($0.path) }
         }
@@ -305,7 +334,30 @@ struct DiskAnalysisView: View {
             columnSelection.columns, in: listWidth, scale: listScale, kindWidth: kindWidth
         )
         Group {
-            if isSearchActive {
+            if showsDuplicates {
+                VStack(spacing: 0) {
+                    pathBar
+                    Divider()
+                    DuplicatesView(
+                        groups: visibleDuplicateGroups,
+                        resultsVersion: analyzer.duplicatesVersion,
+                        scopePath: analyzer.duplicatesPath ?? currentPath,
+                        scopeName: windowTitle,
+                        isRunning: analyzer.isFindingDuplicates,
+                        progress: analyzer.duplicateProgress,
+                        selectedPaths: selectedPaths,
+                        focusedPath: selectionAnchor,
+                        columns: columns,
+                        kindWidth: kindWidth,
+                        selectionFiles: selectionFiles(in: items),
+                        onQuickLook: quickLook,
+                        onSelect: selectRow,
+                        onOpen: openRow,
+                        onKeepOnly: keepOnly,
+                        onCancel: exitDuplicates
+                    )
+                }
+            } else if isSearchActive {
                 VStack(spacing: 0) {
                     pathBar
                     Divider()
@@ -564,7 +616,8 @@ struct DiskAnalysisView: View {
     }
 
     private var listVersion: Int {
-        isSearchActive ? analyzer.searchResultsVersion : analyzer.displayVersion
+        if showsDuplicates { return analyzer.duplicatesVersion }
+        return isSearchActive ? analyzer.searchResultsVersion : analyzer.displayVersion
     }
 
     private struct MetadataRequest: Equatable {
@@ -940,6 +993,10 @@ struct DiskAnalysisView: View {
     }
 
     private func goBack() {
+        if showsDuplicates {
+            exitDuplicates()
+            return
+        }
         guard let parentPath else { return }
         guard showContents(of: parentPath) else { return }
         history.didGoBack(from: currentPath)
@@ -959,6 +1016,34 @@ struct DiskAnalysisView: View {
         guard isSearchActive || searchPresented else { return }
         searchPresented = false
         searchText = ""
+    }
+
+    private func toggleDuplicates() {
+        if showsDuplicates {
+            exitDuplicates()
+            return
+        }
+        guard analyzer.canFindDuplicates else { return }
+        exitSearch()
+        selectedPaths.removeAll()
+        selectionAnchor = nil
+        showsDuplicates = true
+        analyzer.findDuplicates(in: currentPath)
+    }
+
+    private func exitDuplicates() {
+        guard showsDuplicates else { return }
+        showsDuplicates = false
+        selectedPaths.removeAll()
+        selectionAnchor = nil
+        analyzer.clearDuplicates()
+    }
+
+    private func keepOnly(_ item: FolderItem, in group: DuplicateGroup) {
+        let others = group.files
+            .filter { $0.path != item.path }
+            .map { CollectedFile(DuplicatesView.item(for: $0)) }
+        collect(others)
     }
 
     private func navigateLeavingSearch(to path: String) {

@@ -32,6 +32,14 @@ final class DiskAnalyzer {
     private(set) var isSearchRunning = false
     private(set) var searchResultsArePartial = false
 
+    private(set) var duplicateGroups: [DuplicateGroup] = []
+    private(set) var duplicatesPath: String?
+    private(set) var isFindingDuplicates = false
+    private(set) var duplicateProgress = DuplicateSearchProgress()
+    private(set) var duplicatesVersion = 0
+    @ObservationIgnored private var duplicateTask: Task<Void, Never>?
+    @ObservationIgnored private var duplicateSequence = 0
+
     private let scanner: any DiskScanning
     private var scanResult: ScanResult?
     private var resultIsPartial = false
@@ -99,6 +107,7 @@ final class DiskAnalyzer {
         } else {
             refreshDisplayedItems()
         }
+        clearDuplicates()
         searchIndexBuildTask?.cancel()
         searchIndexBuildTask = nil
         searchTask?.cancel()
@@ -173,6 +182,7 @@ final class DiskAnalyzer {
         setChartRoot(nil)
         displayedTotalBytes = 0
         displayVersion += 1
+        clearDuplicates()
         searchIndexBuildTask?.cancel()
         searchIndexBuildTask = nil
         searchTask?.cancel()
@@ -357,6 +367,53 @@ final class DiskAnalyzer {
         chartBuildTask?.cancel()
         chartBuildTask = nil
         chartRoot = item
+    }
+
+    var canFindDuplicates: Bool {
+        !isScanning && !resultIsPartial && scanResult != nil && !currentPath.hasPrefix("::")
+    }
+
+    func findDuplicates(in path: String) {
+        clearDuplicates()
+        guard canFindDuplicates, let tree = scanResult?.tree,
+              let node = nodeID(forPath: path) else { return }
+        duplicatesPath = path
+        isFindingDuplicates = true
+        let sequence = duplicateSequence
+        let handleProgress: @Sendable (DuplicateSearchProgress) -> Void = { [weak self] progress in
+            Task { @MainActor [weak self] in
+                guard let self, self.duplicateSequence == sequence else { return }
+                self.duplicateProgress = progress
+            }
+        }
+        duplicateTask = Task { [weak self] in
+            let search = Task.detached(priority: .userInitiated) {
+                let candidates = DuplicateFinder.candidates(in: tree, under: node)
+                return try? await DuplicateFinder.findDuplicates(
+                    among: candidates, onProgress: handleProgress
+                )
+            }
+            let groups = await withTaskCancellationHandler {
+                await search.value
+            } onCancel: {
+                search.cancel()
+            }
+            guard let self, !Task.isCancelled, self.duplicateSequence == sequence else { return }
+            self.duplicateGroups = groups ?? []
+            self.isFindingDuplicates = false
+            self.duplicatesVersion += 1
+        }
+    }
+
+    func clearDuplicates() {
+        duplicateTask?.cancel()
+        duplicateTask = nil
+        duplicateSequence += 1
+        duplicateGroups = []
+        duplicatesPath = nil
+        isFindingDuplicates = false
+        duplicateProgress = DuplicateSearchProgress()
+        duplicatesVersion += 1
     }
 
     func updateSearch(query: String, scope: SearchScope) {
