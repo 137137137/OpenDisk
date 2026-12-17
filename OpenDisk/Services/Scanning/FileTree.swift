@@ -78,6 +78,10 @@ struct FileTree: Sendable {
         hardLinks[id]?.key
     }
 
+    func allocatedSize(of id: NodeID) -> Int64 {
+        hardLinks[id]?.allocatedSize ?? nodes[Int(id)].size
+    }
+
     var hardLinkKeys: Set<HardLinkKey> {
         Set(hardLinks.values.map(\.key))
     }
