@@ -130,12 +130,17 @@ private struct LocationRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else if location.totalBytes > 0 {
-                    Gauge(value: Double(location.usedBytes), in: 0...Double(location.totalBytes)) {
-                        EmptyView()
+                    GeometryReader { geometry in
+                        let fractionUsed = min(max(Double(location.usedBytes) / Double(location.totalBytes), 0), 1)
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.quaternary)
+                            Capsule()
+                                .fill(.secondary)
+                                .frame(width: geometry.size.width * fractionUsed)
+                        }
                     }
-                    .gaugeStyle(.accessoryLinearCapacity)
-                    .controlSize(.mini)
-                    .tint(.secondary)
+                    .frame(height: 4)
+                    .accessibilityHidden(true)
 
                     ViewThatFits(in: .horizontal) {
                         Text("\(ByteFormatter.formatCapacity(location.availableBytes)) available of \(location.formattedTotalStorage)")
