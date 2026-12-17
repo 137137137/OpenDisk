@@ -6,8 +6,6 @@ import UniformTypeIdentifiers
 struct DuplicateFile: Identifiable, Hashable, Sendable {
     let path: String
     let allocatedSize: Int64
-    /// Set when the file is an APFS clone that may share blocks with another
-    /// file. Pure clones of each other have the same clone ID.
     var clone: CloneInfo? = nil
 
     var id: String { path }
@@ -19,9 +17,6 @@ struct DuplicateGroup: Identifiable, Hashable, Sendable {
     let logicalSize: Int64
     let files: [DuplicateFile]
 
-    /// Space freed by deleting every copy but one. Pure clones of each other
-    /// share their storage, so they count once, and a clone that shares
-    /// blocks with a file outside the group only counts its own blocks.
     var reclaimableBytes: Int64 {
         var storage: [Int64] = []
         var clusters: [UInt64: [DuplicateFile]] = [:]
@@ -62,9 +57,6 @@ enum DuplicateFinder {
         let allocatedSize: Int64
     }
 
-    /// Files under `node` that are worth comparing. Skips hidden items, the
-    /// insides of packages (apps, photo libraries) and system and Library
-    /// folders, where deleting one copy can break the thing that owns it.
     static func candidates(
         in tree: FileTree, under node: FileTree.NodeID, minimumSize: Int64 = defaultMinimumSize
     ) -> [Candidate] {
@@ -116,10 +108,6 @@ enum DuplicateFinder {
         return isPackage
     }
 
-    /// Groups byte-identical files. Sizes are compared first, then a hash of
-    /// the first and last 16 KB, and only files that still match are read in
-    /// full. Hard links to the same file count once. Files that iCloud has
-    /// evicted are skipped so the search never downloads anything.
     static func findDuplicates(
         among candidates: [Candidate],
         onProgress: @escaping @Sendable (DuplicateSearchProgress) -> Void = { _ in }
@@ -206,8 +194,6 @@ enum DuplicateFinder {
 
     private static let maxConcurrentReads = 4
 
-    /// Splits `group` into sub-groups of files with the same key, dropping
-    /// files that end up alone or can't be read.
     private static func split(
         _ group: [StatedFile],
         tracker: ProgressTracker,
@@ -288,7 +274,6 @@ enum DuplicateFinder {
                 total += Int64(count)
                 tracker.add(Int64(count))
             }
-            // The file changed while we read it, so don't trust the result.
             guard total == file.logicalSize else { return nil }
             return Data(hasher.finalize())
         }
@@ -325,7 +310,6 @@ enum DuplicateFinder {
 
 struct CloneInfo: Hashable, Sendable {
     let cloneID: UInt64
-    /// Bytes that would be freed right away if the file were deleted.
     let privateSize: Int64
 
     init(cloneID: UInt64, privateSize: Int64) {
@@ -333,7 +317,6 @@ struct CloneInfo: Hashable, Sendable {
         self.privateSize = privateSize
     }
 
-    /// Nil unless the file is on APFS and may share blocks with another file.
     init?(path: String) {
         var request = attrlist()
         request.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
@@ -347,8 +330,6 @@ struct CloneInfo: Hashable, Sendable {
         let options = UInt32(FSOPT_NOFOLLOW) | UInt32(FSOPT_ATTR_CMN_EXTENDED)
         guard getattrlist(path, &request, buffer, bufferSize, options) == 0 else { return nil }
 
-        // Length, attribute_set_t (common, volume, directory, file, fork), then
-        // the values in bit order: private size, clone ID, extended flags.
         let length = Int(buffer.loadUnaligned(as: UInt32.self))
         let returnedFork = buffer.loadUnaligned(fromByteOffset: 20, as: UInt32.self)
         guard returnedFork & wanted == wanted, length >= 48 else { return nil }
@@ -375,7 +356,6 @@ private final class ProgressTracker: Sendable {
         report(force: false)
     }
 
-    /// Called once the cheap pass is done, when we know how much will be read in full.
     func setRemaining(_ bytes: Int64) {
         state.withLock { $0.progress.bytesToRead = $0.progress.bytesRead + bytes }
         report(force: true)
