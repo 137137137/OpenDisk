@@ -43,6 +43,12 @@ struct OpenDiskApp: App {
                     updater: updaterController.updater
                 )
             }
+            #else
+            CommandGroup(after: .appInfo) {
+                Button("Rate OpenDisk on the App Store") {
+                    ReviewPrompt.openWriteReview()
+                }
+            }
             #endif
         }
 

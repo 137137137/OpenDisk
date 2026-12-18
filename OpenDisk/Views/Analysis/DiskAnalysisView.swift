@@ -1,6 +1,7 @@
 import AppKit
 import QuickLook
 import QuickLookUI
+import StoreKit
 import SwiftUI
 
 struct DiskAnalysisView: View {
@@ -11,6 +12,7 @@ struct DiskAnalysisView: View {
 
     @Environment(ScanAccess.self) private var scanAccess
     @Environment(\.sidebarFolders) private var sidebarFolders
+    @Environment(\.requestReview) private var requestReview
     @State private var pendingReveal: String?
     @State private var analyzer = DiskAnalyzer()
     @State private var collector = Collector()
@@ -143,6 +145,7 @@ struct DiskAnalysisView: View {
             if !analyzer.rootItems.isEmpty, !analyzer.needsFullDiskAccess {
                 onScanFinished()
                 A11y.announce(DurationFormatter.scanDuration(analyzer.scanDuration))
+                askForReviewIfDue { $0.recordCompletedScan() }
             }
         }
         .onDisappear {
@@ -780,7 +783,8 @@ struct DiskAnalysisView: View {
             .padding(.bottom, Self.collectorReservedHeight)
         }
         .overlay(alignment: .bottom) {
-            CollectorBar(collector: collector, isTargeted: isCollectorTargeted) { _ in
+            CollectorBar(collector: collector, isTargeted: isCollectorTargeted) { freedBytes in
+                askForReviewIfDue { $0.recordCleanup(freedBytes: freedBytes) }
                 history.reset()
                 currentPath = rootPath
                 Task { await scan(rootPath) }
@@ -796,6 +800,14 @@ struct DiskAnalysisView: View {
     }
 
     private static let collectorReservedHeight: CGFloat = 64
+
+    private func askForReviewIfDue(_ isDue: (ReviewPrompt) -> Bool) {
+        guard ReviewPrompt.isAvailable, isDue(ReviewPrompt()) else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            requestReview()
+        }
+    }
 
     private var chartFreeBytes: Int64? {
         guard showFreeSpace, isVolumeRoot, currentPath == rootPath,
