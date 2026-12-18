@@ -54,7 +54,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@\nPuede contener documentos que creaste en %2$@."
+            "value" : "%1$@\nPuede contener documentos que has creado en %2$@."
           }
         },
         "es-419" : {
@@ -156,7 +156,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@\nPode conter documentos que você criou no %2$@."
+            "value" : "%1$@\nPode conter documentos que você criou em %2$@."
           }
         },
         "pt-PT" : {
@@ -2923,7 +2923,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "تعذرت إزالة %lld عنصر"
+                  "value" : "تعذرت إزالة %lld عنصرين"
                 }
               },
               "zero" : {
@@ -3725,7 +3725,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld ملف/ث"
+                  "value" : "%lld ملفان/ث"
                 }
               },
               "zero" : {
@@ -3869,7 +3869,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld files/sec"
+                  "value" : "%lld file/sec"
                 }
               },
               "other" : {
@@ -3887,7 +3887,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld files/sec"
+                  "value" : "%lld file/sec"
                 }
               },
               "other" : {
@@ -4527,7 +4527,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld عنصر"
+                  "value" : "%lld عنصران"
                 }
               },
               "zero" : {
@@ -4671,7 +4671,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld items"
+                  "value" : "%lld item"
                 }
               },
               "other" : {
@@ -4689,7 +4689,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld items"
+                  "value" : "%lld item"
                 }
               },
               "other" : {
@@ -5329,7 +5329,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "تم تجميع %lld عنصر"
+                  "value" : "تم تجميع %lld عنصرين"
                 }
               },
               "zero" : {
@@ -5473,7 +5473,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld items collected"
+                  "value" : "%lld item collected"
                 }
               },
               "other" : {
@@ -5491,7 +5491,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld items collected"
+                  "value" : "%lld item collected"
                 }
               },
               "other" : {
@@ -6131,7 +6131,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld نتيجة"
+                  "value" : "%lld نتيجتان"
                 }
               },
               "zero" : {
@@ -6275,7 +6275,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld matches"
+                  "value" : "%lld match"
                 }
               },
               "other" : {
@@ -6293,7 +6293,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld matches"
+                  "value" : "%lld match"
                 }
               },
               "other" : {
@@ -8898,7 +8898,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "إضافة %lld عنصر محدد إلى المجمّع"
+                  "value" : "إضافة %lld عنصرين محددين إلى المجمّع"
                 }
               },
               "zero" : {
@@ -9739,7 +9739,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter les fichiers associés de l’app : %@"
+            "value" : "Ajouter les fichiers associés de l’app : %@"
           }
         },
         "fr-CA" : {
@@ -9889,7 +9889,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加相关的应用文件：%@"
+            "value" : "添加相关的 App 文件：%@"
           }
         },
         "zh-Hant" : {
@@ -10899,7 +10899,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajoute des fichiers d’app de votre Bibliothèque : %@"
+            "value" : "Ajoute des fichiers d’app de votre Bibliothèque : %@"
           }
         },
         "fr-CA" : {
@@ -11049,7 +11049,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从你的资源库添加应用文件：%@"
+            "value" : "从你的资源库添加 App 文件：%@"
           }
         },
         "zh-Hant" : {
@@ -11345,7 +11345,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los datos de las apps pueden incluir documentos que creaste en ellas."
+            "value" : "Los datos de las apps pueden incluir documentos que has creado en ellas."
           }
         },
         "es-419" : {
@@ -11513,7 +11513,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "应用数据可能包含你在这些应用中创建的文稿。"
+            "value" : "App 数据可能包含你在这些 App 中创建的文稿。"
           }
         },
         "zh-Hant" : {
@@ -13433,7 +13433,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprobar el acceso total al disco al arrancar"
+            "value" : "Comprobar el acceso total al disco al abrir la app"
           }
         },
         "es-419" : {
@@ -16217,7 +16217,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elementos recopilados"
+            "value" : "Ítems recopilados"
           }
         },
         "es-419" : {
@@ -17567,7 +17567,7 @@
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sammenligner filstørrelser …"
+            "value" : "Sammenligner filstørrelser…"
           }
         },
         "nl" : {
@@ -17615,7 +17615,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jämför filstorlekar …"
+            "value" : "Jämför filstorlekar…"
           }
         },
         "th" : {
@@ -20014,7 +20014,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "حذف %lld عنصر؟"
+                  "value" : "حذف %lld عنصرين؟"
                 }
               },
               "zero" : {
@@ -20158,7 +20158,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Delete %lld items?"
+                  "value" : "Delete %lld item?"
                 }
               },
               "other" : {
@@ -20176,7 +20176,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Delete %lld items?"
+                  "value" : "Delete %lld item?"
                 }
               },
               "other" : {
@@ -24205,7 +24205,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Исключённые объекты пропускаются при сканировании и не учитываются ни в одном размере. Имя вроде node_modules совпадает в любом месте, а * и ? работают как подстановочные знаки (например, *.vmdk). Путь вроде ~/VMs совпадает только с этим расположением. Изменения применяются со следующего сканирования."
+            "value" : "Исключенные объекты пропускаются при сканировании и не учитываются ни в одном размере. Имя вроде node_modules совпадает в любом месте, а * и ? работают как подстановочные знаки (например, *.vmdk). Путь вроде ~/VMs совпадает только с этим расположением. Изменения применяются со следующего сканирования."
           }
         },
         "sk" : {
@@ -24383,13 +24383,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このフォルダ内の重複ファイルを探す (⇧⌘D)"
+            "value" : "このフォルダ内の重複ファイルを探す（⇧⌘D）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 폴더에서 중복 파일 찾기 (⇧⌘D)"
+            "value" : "이 폴더에서 중복 파일 찾기(⇧⌘D)"
           }
         },
         "ms" : {
@@ -24485,13 +24485,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查找此文件夹中的重复文件 (⇧⌘D)"
+            "value" : "查找此文件夹中的重复文件（⇧⌘D）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尋找此檔案夾中的重複檔案 (⇧⌘D)"
+            "value" : "尋找此檔案夾中的重複檔案（⇧⌘D）"
           }
         }
       }
@@ -28327,13 +28327,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重複を隠す (⇧⌘D)"
+            "value" : "重複を隠す（⇧⌘D）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "중복 항목 가리기 (⇧⌘D)"
+            "value" : "중복 항목 가리기(⇧⌘D)"
           }
         },
         "ms" : {
@@ -28393,7 +28393,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dölj dubbletter (⇧⌘D)"
+            "value" : "Göm dubbletter (⇧⌘D)"
           }
         },
         "th" : {
@@ -28429,13 +28429,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隐藏重复项 (⇧⌘D)"
+            "value" : "隐藏重复项（⇧⌘D）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隱藏重複項目 (⇧⌘D)"
+            "value" : "隱藏重複項目（⇧⌘D）"
           }
         }
       }
@@ -29653,7 +29653,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los elementos que ya están dentro de una carpeta recopilada no se vuelven a mostrar."
+            "value" : "Los ítems que ya están dentro de una carpeta recopilada no se vuelven a mostrar."
           }
         },
         "es-419" : {
@@ -29827,7 +29827,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已在已收集資料夾內的項目不會再次列出。"
+            "value" : "已在已收集檔案夾內的項目不會再次列出。"
           }
         }
       }
@@ -32455,7 +32455,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recherche de doublons dans « %@ »…"
+            "value" : "Recherche de doublons dans « %@ »…"
           }
         },
         "fr-CA" : {
@@ -32503,7 +32503,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”内の重複を探しています…"
+            "value" : "「%@」内の重複を探しています…"
           }
         },
         "ko" : {
@@ -32521,7 +32521,7 @@
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leter etter duplikater i «%@» …"
+            "value" : "Leter etter duplikater i «%@»…"
           }
         },
         "nl" : {
@@ -32569,7 +32569,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letar efter dubbletter i ”%@” …"
+            "value" : "Letar efter dubbletter i ”%@”…"
           }
         },
         "th" : {
@@ -35703,7 +35703,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nécessite les droits d’administrateur et a été laissé de côté : %@"
+            "value" : "Nécessite les droits d’administrateur et a été laissé de côté : %@"
           }
         },
         "fr-CA" : {
@@ -35745,19 +35745,19 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Richiede i diritti di amministratore ed è stato escluso: %@"
+            "value" : "Richiede i diritti di amministratore ed è stato saltato: %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "管理者権限が必要なため除外されました: %@"
+            "value" : "管理者権限が必要なためスキップされました: %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "관리자 권한이 필요하여 제외되었습니다: %@"
+            "value" : "관리자 권한이 필요하여 건너뛰었습니다: %@"
           }
         },
         "ms" : {
@@ -36863,7 +36863,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun fichier identique de %1$@ ou plus dans « %2$@ »."
+            "value" : "Aucun fichier identique de %1$@ ou plus dans « %2$@ »."
           }
         },
         "fr-CA" : {
@@ -36911,7 +36911,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%2$@”には%1$@以上の同一ファイルはありません。"
+            "value" : "「%2$@」には%1$@以上の同一ファイルはありません。"
           }
         },
         "ko" : {
@@ -38107,7 +38107,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi excluído do escaneamento."
+            "value" : "Nada está sendo ignorado."
           }
         },
         "pt-PT" : {
@@ -40912,7 +40912,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenDisk необходим полный доступ к диску для анализа всей системы. Включите его в Системных настройках, затем **завершите и снова откройте OpenDisk**. macOS применяет изменение только к заново запущенной программе."
+            "value" : "OpenDisk необходим полный доступ к диску для анализа всей системы. Включите его в Системных настройках, затем **завершите и снова откройте OpenDisk**. macOS применяет изменение только к заново запущенному приложению."
           }
         },
         "sk" : {
@@ -41144,7 +41144,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenDisk лучше всего работает из папки «Программы», и это требуется для автоматических обновлений. Программа переместится и откроется снова."
+            "value" : "OpenDisk лучше всего работает из папки «Программы», и это требуется для автоматических обновлений. Приложение переместится и откроется снова."
           }
         },
         "sk" : {
@@ -45368,7 +45368,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除前请退出“%@”。打开的应用可能会重新创建其文件。"
+            "value" : "删除前请退出“%@”。打开的 App 可能会重新创建其文件。"
           }
         },
         "zh-Hant" : {
@@ -46248,7 +46248,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Удалить «%@»"
+            "value" : "Убрать «%@»"
           }
         },
         "sk" : {
@@ -46926,7 +46926,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remover das exclusões"
+            "value" : "Remover dos itens ignorados"
           }
         },
         "pt-PT" : {
@@ -46944,7 +46944,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Удалить из исключений"
+            "value" : "Убрать из исключений"
           }
         },
         "sk" : {
@@ -53844,7 +53844,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dimensione sconosciuta"
+            "value" : "Dimensioni sconosciute"
           }
         },
         "ja" : {
@@ -54498,7 +54498,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certaines de ces copies sont des clones APFS qui partagent leur stockage : les supprimer libère moins d’espace que leur taille."
+            "value" : "Certaines de ces copies sont des clones APFS qui partagent leur stockage : les supprimer libère moins d’espace que leur taille."
           }
         },
         "fr-CA" : {
@@ -55408,7 +55408,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comportamiento al arrancar"
+            "value" : "Comportamiento al abrir"
           }
         },
         "es-419" : {
@@ -56568,7 +56568,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este escaneo omite los ítems indicados en “Excluido de los escaneos” en Ajustes. Sus tamaños no se cuentan."
+            "value" : "Este escaneo omite los ítems indicados en «Excluido de los escaneos» en Ajustes. Sus tamaños no se cuentan."
           }
         },
         "es-419" : {
@@ -56586,7 +56586,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette analyse ignore les éléments listés sous « Exclus des analyses » dans les réglages. Leur taille n’est pas comptée."
+            "value" : "Cette analyse ignore les éléments listés sous « Exclus des analyses » dans les réglages. Leur taille n’est pas comptée."
           }
         },
         "fr-CA" : {
@@ -56634,7 +56634,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このスキャンでは、設定の“スキャンから除外”にある項目をスキップしています。それらのサイズは含まれません。"
+            "value" : "このスキャンでは、設定の「スキャンから除外」にある項目をスキップしています。それらのサイズは含まれません。"
           }
         },
         "ko" : {
@@ -58544,7 +58544,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Зачем OpenDisk полный доступ к диску?\n\n• Анализ системных файлов и защищенных папок\n• Точный подсчет использования диска во всех папках\n• Доступ к контейнерам и кэшам программ\n• Полные результаты анализа диска"
+            "value" : "Зачем OpenDisk полный доступ к диску?\n\n• Анализ системных файлов и защищенных папок\n• Точный подсчет использования диска во всех папках\n• Доступ к контейнерам и кэшам приложений\n• Полные результаты анализа диска"
           }
         },
         "sk" : {
@@ -58592,7 +58592,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "为什么 OpenDisk 需要完全磁盘访问权限？\n\n• 分析系统文件和受保护的文件夹\n• 准确计算所有目录的磁盘使用量\n• 访问应用程序容器和缓存\n• 提供完整的磁盘分析结果"
+            "value" : "为什么 OpenDisk 需要完全磁盘访问权限？\n\n• 分析系统文件和受保护的文件夹\n• 准确计算所有目录的磁盘使用量\n• 访问 App 容器和缓存\n• 提供完整的磁盘分析结果"
           }
         },
         "zh-Hant" : {
@@ -58656,7 +58656,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archivos de Xcode"
+            "value" : "Archives de Xcode"
           }
         },
         "es-419" : {
@@ -58758,7 +58758,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arquivos do Xcode"
+            "value" : "Archives do Xcode"
           }
         },
         "pt-PT" : {
@@ -60723,7 +60723,7 @@
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "عرض أكبر %lld نتيجة"
+                  "value" : "عرض أكبر %lld نتيجتين"
                 }
               },
               "zero" : {
@@ -61754,7 +61754,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "· Scan läuft, Ergebnisse evtl. unvollständig"
+            "value" : "· Scan läuft, Ergebnisse möglicherweise unvollständig"
           }
         },
         "el" : {
