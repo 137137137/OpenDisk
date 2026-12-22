@@ -22,9 +22,18 @@ struct DuplicatesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
-            if isRunning {
+            if !isSkipped {
+                header
+                Divider()
+            }
+            if isSkipped {
+                ContentUnavailableView {
+                    Label("Not Checked for Duplicates", systemImage: "square.on.square")
+                } description: {
+                    Text(rulesText)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if isRunning {
                 Spacer()
                 progressView
                 Spacer()
@@ -34,6 +43,7 @@ struct DuplicatesView: View {
                 } description: {
                     Text("No identical files of \(minimumSizeText) or more in \(scopeName).")
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -84,6 +94,12 @@ struct DuplicatesView: View {
         ByteFormatter.formatFileSize(DuplicateFinder.defaultMinimumSize)
     }
 
+    private var isSkipped: Bool { DuplicateFinder.skipsContents(of: scopePath) }
+
+    private var rulesText: LocalizedStringKey {
+        "Only files of \(minimumSizeText) or more are compared. Hidden files, the insides of apps and libraries, and system folders are skipped."
+    }
+
     private var header: some View {
         HStack(spacing: 6) {
             summary
@@ -91,7 +107,7 @@ struct DuplicatesView: View {
             Text("· files of \(minimumSizeText) or more")
                 .informativeTertiary()
                 .lineLimit(1)
-                .help("Only files of \(minimumSizeText) or more are compared. Hidden files, the insides of apps and libraries, and system folders are skipped.")
+                .help(rulesText)
             Spacer()
             if isRunning {
                 Button("Cancel", action: onCancel)
