@@ -274,9 +274,59 @@ struct DuplicateCandidateTests {
         #expect(DuplicateFinder.skipsDirectory(at: "/System"))
         #expect(DuplicateFinder.skipsDirectory(at: "/Applications"))
         #expect(DuplicateFinder.skipsDirectory(at: "/Users/adam/Library"))
+        #expect(DuplicateFinder.skipsDirectory(at: "/System/Volumes/Data/Library"))
+        #expect(DuplicateFinder.skipsDirectory(at: "/System/Volumes/Data/Users/adam/Library"))
         #expect(!DuplicateFinder.skipsDirectory(at: "/Users/adam/Movies"))
         #expect(!DuplicateFinder.skipsDirectory(at: "/Volumes/T/Library/Stuff"))
         #expect(!DuplicateFinder.skipsDirectory(at: "/Users/adam/Projects/Library"))
+    }
+
+    @Test("finds nothing when the search starts inside a skipped folder", arguments: [
+        "Library", "Library/Caches", ".Trash", "Pictures/Trip.photoslibrary",
+        "Pictures/Trip.photoslibrary/originals", "Tool.app/Contents",
+    ])
+    func skippedStartingFolder(folder: String) throws {
+        let (tree, node) = try makeHome(with: folder)
+        #expect(DuplicateFinder.candidates(in: tree, under: node).isEmpty)
+    }
+
+    @Test("still searches cloud folders kept in the user Library", arguments: [
+        "Movies", "Library/Mobile Documents/com~apple~CloudDocs", "Library/CloudStorage/Dropbox/Clips",
+    ])
+    func searchedStartingFolder(folder: String) throws {
+        let (tree, node) = try makeHome(with: folder)
+        #expect(DuplicateFinder.candidates(in: tree, under: node).map(\.path) == [
+            "/Users/adam/\(folder)/copy.mov",
+        ])
+    }
+
+    @Test("tells folders that belong to the system apart from the user's own")
+    func skippedContents() {
+        for path in [
+            "/System/Library", "/Library/Caches", "/Applications", "/Applications/Utilities", "/usr/local/lib",
+            "/opt/homebrew", "/private/etc", "/private/var/db", "/Users/adam/Library/Application Support/App",
+            "/System/Volumes/Data/Library/Caches", "/System/Volumes/Data/Users/adam/Library/Caches",
+            "/Volumes/T/.Trashes/501", "/Volumes/T/Trip.photoslibrary/originals",
+        ] {
+            #expect(DuplicateFinder.skipsContents(of: path), "\(path)")
+        }
+        for path in [
+            "/", "/Users", "/Users/adam", "/Users/adam/Projects/Library", "/Volumes/T", "/Volumes/T/Library/Stuff",
+            "/System/Volumes/Data", "/System/Volumes/Data/Users/adam/Movies", "/tmp/clips", "/private/tmp/clips", "/private/var/folders/ab",
+        ] {
+            #expect(!DuplicateFinder.skipsContents(of: path), "\(path)")
+        }
+    }
+
+    private func makeHome(with folder: String) throws -> (FileTree, FileTree.NodeID) {
+        var tree = FileTree(rootName: "/Users/adam")
+        var node = FileTree.rootID
+        for name in folder.split(separator: "/") {
+            node = tree.addNode(name: String(name), parent: node, size: 0, isDirectory: true)
+        }
+        tree.addNode(name: "copy.mov", parent: node, size: 3 * Self.mb, isDirectory: false)
+        tree.rollUpDirectorySizes()
+        return (tree, node)
     }
 
     @Test("recognizes packages by extension")

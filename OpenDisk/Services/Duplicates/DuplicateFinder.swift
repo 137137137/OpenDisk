@@ -60,7 +60,7 @@ enum DuplicateFinder {
     static func candidates(
         in tree: FileTree, under node: FileTree.NodeID, minimumSize: Int64 = defaultMinimumSize
     ) -> [Candidate] {
-        guard tree.isDirectory(node) else { return [] }
+        guard tree.isDirectory(node), !skipsContents(of: tree.path(of: node)) else { return [] }
         var result: [Candidate] = []
         var stack: [FileTree.NodeID] = [node]
         var visited = 0
@@ -91,9 +91,32 @@ enum DuplicateFinder {
     ]
 
     static func skipsDirectory(at path: String) -> Bool {
+        let path = withoutDataVolume(path)
         if skippedRoots.contains(path) { return true }
         let components = path.split(separator: "/", omittingEmptySubsequences: true)
         return components.count == 3 && components[0] == "Users" && components[2] == "Library"
+    }
+
+    private static let searchableLibraryFolders: Set<String> = ["Mobile Documents", "CloudStorage"]
+
+    private static let searchableRoots = ["/Volumes", "/tmp", "/var/folders", "/var/tmp"]
+
+    private static func withoutDataVolume(_ path: String) -> String {
+        let prefix = "/System/Volumes/Data"
+        if path == prefix { return "/" }
+        return path.hasPrefix(prefix + "/") ? String(path.dropFirst(prefix.count)) : path
+    }
+
+    static func skipsContents(of path: String) -> Bool {
+        var path = withoutDataVolume(path)
+        if path.hasPrefix("/private/") { path.removeFirst("/private".count) }
+        let components = path.split(separator: "/").map(String.init)
+        if components.contains(where: { $0.hasPrefix(".") || isPackage($0) }) { return true }
+        if components.count >= 3, skipsDirectory(at: "/" + components.prefix(3).joined(separator: "/")) {
+            return components.count == 3 || !searchableLibraryFolders.contains(components[3])
+        }
+        guard let root = components.first, skippedRoots.contains("/" + root) else { return false }
+        return !searchableRoots.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
     private static let packageExtensions = Mutex<[String: Bool]>([:])
