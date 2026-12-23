@@ -4,7 +4,6 @@ import Observation
 @MainActor
 @Observable
 final class DiskAnalyzer {
-    private static let maxVisibleChildren = 100
     private static let minVisibleSize: Int64 = 1_024
 
     private(set) var rootItems: [FolderItem] = []
@@ -310,7 +309,7 @@ final class DiskAnalyzer {
     }
 
     private func display(node: FileTree.NodeID) {
-        rootItems = folderItems(for: node, limit: displayLimit(for: currentPath))
+        rootItems = folderItems(for: node)
         if currentPath == scanRootPath {
             let caches = cleanableCacheEntries()
             let cacheTotal = caches.reduce(0) { $0 + $1.size }
@@ -477,20 +476,15 @@ final class DiskAnalyzer {
         }
     }
 
-    private func displayLimit(for path: String) -> Int? {
-        path == scanRootPath ? nil : Self.maxVisibleChildren
-    }
-
     private func nodeID(forPath path: String) -> FileTree.NodeID? {
         guard let result = scanResult else { return nil }
         return result.tree.nodeID(forPath: path, rootPath: result.rootPath)
     }
 
-    private func folderItems(for node: FileTree.NodeID, limit: Int?) -> [FolderItem] {
+    private func folderItems(for node: FileTree.NodeID) -> [FolderItem] {
         guard let tree = scanResult?.tree, tree.isDirectory(node) else { return [] }
         let isPartial = resultIsPartial
         return tree.childrenSortedForDisplay(of: node)
-            .prefix(limit ?? Int.max)
             .filter { child in
                 if tree.size(of: child) > Self.minVisibleSize { return true }
                 return isPartial && tree.isDirectory(child) && !tree.name(of: child).hasPrefix(".")

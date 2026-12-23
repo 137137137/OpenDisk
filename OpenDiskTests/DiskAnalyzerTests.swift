@@ -167,6 +167,27 @@ struct DiskAnalyzerTests {
         #expect(analyzer.rootItems.count == 2)
     }
 
+    @Test("opening a folder lists every item in it, not only the largest")
+    func openedFolderListsEveryItem() async {
+        let rootPath = "/Volumes/Test"
+        var tree = FileTree(rootName: rootPath)
+        let photos = tree.addNode(name: "Photos", parent: FileTree.rootID, size: 0, isDirectory: true)
+        for index in 1...250 {
+            tree.addNode(name: "IMG_\(index).jpg", parent: photos, size: Int64(index) * 4_096, isDirectory: false)
+        }
+        tree.rollUpDirectorySizes()
+        let analyzer = DiskAnalyzer(
+            scanner: FakeScanner(result: ScanResult(rootPath: rootPath, tree: tree))
+        )
+        await analyzer.scanDirectory(rootPath)
+
+        analyzer.navigateToPath(rootPath + "/Photos")
+        #expect(analyzer.rootItems.count == 250)
+        #expect(analyzer.rootItems.first?.name == "IMG_250.jpg")
+        #expect(analyzer.rootItems.last?.name == "IMG_1.jpg")
+        #expect(analyzer.rootItems.reduce(0) { $0 + $1.size } == analyzer.displayedTotalBytes)
+    }
+
     @Test("ignores navigation to paths outside the scanned tree")
     func navigationOutsideTreeIsIgnored() async {
         let analyzer = DiskAnalyzer(
