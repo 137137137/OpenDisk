@@ -904,11 +904,18 @@ struct DiskAnalysisView: View {
     }
 
     private var windowSubtitle: String {
-        guard analyzer.displayedTotalBytes > 0 else {
-            return analyzer.isScanning ? String(localized: "Scanning…") : ""
+        var parts: [String] = []
+        if analyzer.displayedTotalBytes > 0 {
+            let count = analyzer.rootItems.count
+            parts.append("\(ByteFormatter.formatFileSize(analyzer.displayedTotalBytes)) · " + String(localized: "\(count) items"))
+        } else if analyzer.isScanning {
+            parts.append(String(localized: "Scanning…"))
         }
-        let count = analyzer.rootItems.count
-        return "\(ByteFormatter.formatFileSize(analyzer.displayedTotalBytes)) · " + String(localized: "\(count) items")
+        if !analyzer.sessionScanFailures.isEmpty,
+           currentPath == rootPath || currentPath == HiddenSpaceInfo.sentinelPath {
+            parts.append(String(localized: "AI session scan incomplete"))
+        }
+        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder

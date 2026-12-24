@@ -19,11 +19,18 @@ enum SQLiteValue: Equatable {
     }
 }
 
-enum SQLiteStoreError: Error {
+enum SQLiteStoreError: LocalizedError {
     case open(String)
     case prepare(String)
     case bind
     case step(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .open(let message), .prepare(let message), .step(let message): message
+        case .bind: "Could not bind SQLite query parameters"
+        }
+    }
 }
 
 final class SQLiteStore {
@@ -35,11 +42,12 @@ final class SQLiteStore {
             throw SQLiteStoreError.open("Unavailable database path: \(path)")
         }
         self.path = path
-        let flags = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+        let flags = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE
         let status = sqlite3_open_v2(path, &handle, flags, nil)
         guard status == SQLITE_OK else {
             let message = String(cString: sqlite3_errstr(status))
             sqlite3_close(handle)
+            handle = nil
             throw SQLiteStoreError.open("\(path): \(message)")
         }
         if !readOnly { sqlite3_busy_timeout(handle, 8_000) }
@@ -77,7 +85,10 @@ final class SQLiteStore {
             case .double(let number):
                 status = sqlite3_bind_double(statement, position, number)
             case .text(let text):
-                status = sqlite3_bind_text(statement, position, text, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                guard text.utf8.count <= Int(Int32.max) else { throw SQLiteStoreError.bind }
+                status = text.utf8CString.withUnsafeBufferPointer { bytes in
+                    sqlite3_bind_text(statement, position, bytes.baseAddress, Int32(bytes.count - 1), unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                }
             case .data(let data):
                 status = data.withUnsafeBytes { bytes in
                     sqlite3_bind_blob(statement, position, bytes.baseAddress, Int32(data.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self))
@@ -136,7 +147,8 @@ final class SQLiteStore {
             return .data(Data(bytes: bytes, count: count))
         default:
             guard let text = sqlite3_column_text(statement, index) else { return .text("") }
-            return .text(String(cString: text))
+            let count = Int(sqlite3_column_bytes(statement, index))
+            return .text(String(decoding: UnsafeBufferPointer(start: text, count: count), as: UTF8.self))
         }
     }
 

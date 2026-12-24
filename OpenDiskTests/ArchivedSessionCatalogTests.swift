@@ -18,6 +18,14 @@ final class ArchivedSessionCatalogTests: XCTestCase {
         if let home { try? fileManager.removeItem(at: home) }
     }
 
+    func testAutomaticCleanupHarnessesExcludeProviderManagedDeletion() {
+        XCTAssertFalse(SessionHarness.archivedByDefault.contains(.codex))
+        XCTAssertFalse(SessionHarness.archivedByDefault.contains(.antigravity))
+        XCTAssertEqual(Set(SessionHarness.archivedByDefault), [
+            .claudeDesktop, .claudeCode, .kimi, .cursor, .goose, .openCode,
+        ])
+    }
+
     func testClaudeDesktopReturnsOnlyOldArchivedSessions() throws {
         let directory = home
             .appendingPathComponent("Library/Application Support/Claude/claude-code-sessions/account/org", isDirectory: true)

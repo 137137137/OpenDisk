@@ -25,6 +25,7 @@ final class DiskAnalyzer {
     private(set) var scanDuration: TimeInterval = 0
     private(set) var displayedTotalBytes: Int64 = 0
     private(set) var displayVersion = 0
+    private(set) var sessionScanFailures: [SessionScanFailure] = []
 
     private(set) var searchResults: [FolderItem] = []
     private(set) var searchTotalMatches = 0
@@ -42,7 +43,7 @@ final class DiskAnalyzer {
 
     private let scanner: any DiskScanning
     private let sessionHome: String
-    @ObservationIgnored private let sessionCatalog: @Sendable (SessionQuery) -> [SessionGroup]
+    @ObservationIgnored private let sessionCatalog: @Sendable (SessionQuery) -> SessionScanReport
     private var sessionItems: [FolderItem] = []
     private var scanResult: ScanResult?
     private var resultIsPartial = false
@@ -62,7 +63,7 @@ final class DiskAnalyzer {
     init(
         scanner: any DiskScanning = ScanEngine(),
         sessionHome: String = UserHome.path,
-        sessionCatalog: @escaping @Sendable (SessionQuery) -> [SessionGroup] = { SessionCatalog.scan($0) }
+        sessionCatalog: @escaping @Sendable (SessionQuery) -> SessionScanReport = { SessionCatalog.scanReport($0) }
     ) {
         self.scanner = scanner
         self.sessionHome = sessionHome
@@ -73,6 +74,8 @@ final class DiskAnalyzer {
         cancelCurrentScan()
         generation &+= 1
         let generation = self.generation
+        sessionItems = []
+        sessionScanFailures = []
 
         if !ScanAccess.isSandboxed && path == "/" && !FullDiskAccess.isGranted {
             needsFullDiskAccess = true
@@ -103,7 +106,6 @@ final class DiskAnalyzer {
         scanDuration = 0
         scanRootPath = path
         currentPath = path
-        sessionItems = []
         resultIsPartial = false
         lastAppliedPartialSequence = 0
         unreadableDirectories = 0
@@ -294,25 +296,31 @@ final class DiskAnalyzer {
         let sessionCatalog = sessionCatalog
         let home = sessionHome
         Task { [weak self] in
-            let items = await Task.detached(priority: .userInitiated) {
+            let result = await Task.detached(priority: .userInitiated) {
                 let query = SessionQuery(
                     homeDirectory: URL(fileURLWithPath: home, isDirectory: true),
                     olderThanDays: 2,
                     harnesses: SessionHarness.archivedByDefault
                 )
-                return sessionCatalog(query).map { group in
+                let report = sessionCatalog(query)
+                let items = report.groups.filter {
+                    SessionHarness.archivedByDefault.contains($0.harness)
+                }.map { group in
                     FolderItem(
                         name: String(localized: "\(group.harness.displayName) — \(group.sessions.count) archived sessions"),
                         path: group.sourcePath,
                         size: group.totalBytes,
                         isDirectory: false,
                         itemCount: group.sessions.count,
+                        sizeIsKnown: group.sessions.allSatisfy { !$0.filePaths.isEmpty },
                         sessionPrune: group.pruneRequest(query: query)
                     )
                 }
+                return (items: items, failures: report.failures)
             }.value
             guard let self, self.generation == generation else { return }
-            self.sessionItems = items
+            self.sessionItems = result.items
+            self.sessionScanFailures = result.failures
             if self.currentPath == HiddenSpaceInfo.sentinelPath {
                 self.displayCleanableSpace()
             } else if self.currentPath == self.scanRootPath {
@@ -362,13 +370,14 @@ final class DiskAnalyzer {
         if currentPath == scanRootPath {
             let caches = cleanableItems()
             let cacheTotal = caches.reduce(0) { $0 + $1.size }
-            if cacheTotal > 0 {
+            if !caches.isEmpty {
                 let row = FolderItem(
                     name: HiddenSpaceInfo.folderName,
                     path: HiddenSpaceInfo.sentinelPath,
                     size: cacheTotal,
                     isDirectory: true,
-                    itemCount: caches.count
+                    itemCount: caches.count,
+                    sizeIsKnown: caches.allSatisfy(\.sizeIsKnown)
                 )
                 rootItems.insert(row, at: 0)
             }

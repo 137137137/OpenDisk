@@ -119,6 +119,35 @@ struct FileDragTests {
         #expect(urls.isEmpty)
     }
 
+    @Test("session actions keep their typed request without exporting the backing file")
+    func sessionActionHasNoFileURL() throws {
+        let (root, files) = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let record = SessionRecord(
+            id: "reviewed", title: "Reviewed", modifiedAt: Date(timeIntervalSince1970: 1_000),
+            sourcePath: files[0].path
+        )
+        let request = SessionPruneRequest(
+            harness: .goose, homeDirectory: root,
+            sourcePath: record.sourcePath, sessions: [record]
+        )
+        let action = CollectedFile(
+            path: record.sourcePath, name: "Goose archived sessions", size: 0,
+            isDirectory: false, sessionPrune: request
+        )
+        let pasteboard = write([action, files[1]])
+        defer { pasteboard.releaseGlobally() }
+
+        let item = try #require(pasteboard.pasteboardItems?.first)
+        #expect(item.types == [.collectedFile])
+        let data = try #require(item.data(forType: .collectedFile))
+        #expect(try JSONDecoder().decode(CollectedFile.self, from: data).sessionPrune == request)
+        let urls = pasteboard.readObjects(
+            forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
+        ) as? [URL] ?? []
+        #expect(urls.map(\.path) == [files[1].path])
+    }
+
     @Test("mixed drag keeps real files as URLs and skips only the sentinel")
     func mixedDrag() throws {
         let (root, files) = try makeFixture()
