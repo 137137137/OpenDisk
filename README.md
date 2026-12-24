@@ -65,6 +65,10 @@ Rescanning the same drive with OpenDisk is 20 to 28 times faster than the first 
 
 **Is deleting safe?** When you empty the Collector you choose between deleting permanently, which frees the space right away, and moving to the Trash, which lets you put things back later. Either way, check what's in it first. OpenDisk won't let you delete system folders, your home folder, or your Library.
 
+**Can it clean archived AI chats?** After a completed home-folder or whole-disk scan in the downloaded version, Purgeable Space lists archived local sessions older than two days from Claude Desktop, Claude Code, Codex, Kimi Code, Cursor, Goose, and OpenCode. Review each harness in the Collector before pruning. Every selected session is checked again before removal; live, recently changed, malformed, and symlinked records are skipped. Session files can move to the Trash, while session index and database entries are removed permanently. Harness folders and database files themselves stay in place.
+
+This cleanup covers local storage only and does not sign in or delete cloud chats.
+
 **Does it send any data?** No. The downloaded version checks opendisk.app for updates, and that's the only network request it makes. There are no analytics or accounts.
 
 ## Build from source
