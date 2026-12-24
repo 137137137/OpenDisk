@@ -13,7 +13,7 @@ enum ScanCache {
         let header: Header
     }
 
-    private static let formatVersion: UInt32 = 3
+    private static let formatVersion: UInt32 = 4
 
     static func load(forRoot rootPath: String, exclusions: ScanExclusions = .none) -> Entry? {
         guard let url = cacheFileURL(forRoot: rootPath, exclusions: exclusions),
