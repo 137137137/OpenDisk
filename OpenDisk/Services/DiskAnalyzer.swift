@@ -25,6 +25,7 @@ final class DiskAnalyzer {
     private(set) var scanDuration: TimeInterval = 0
     private(set) var displayedTotalBytes: Int64 = 0
     private(set) var displayVersion = 0
+    private(set) var sessionScanFailures: [SessionScanFailure] = []
 
     private(set) var searchResults: [FolderItem] = []
     private(set) var searchTotalMatches = 0
@@ -41,6 +42,9 @@ final class DiskAnalyzer {
     @ObservationIgnored private var duplicateSequence = 0
 
     private let scanner: any DiskScanning
+    private let sessionHome: String
+    @ObservationIgnored private let sessionCatalog: @Sendable (SessionQuery) -> SessionScanReport
+    private var sessionItems: [FolderItem] = []
     private var scanResult: ScanResult?
     private var resultIsPartial = false
     private var scanRootPath = ""
@@ -56,14 +60,22 @@ final class DiskAnalyzer {
     private var searchSequence = 0
     private var searchTask: Task<Void, Never>?
 
-    init(scanner: any DiskScanning = ScanEngine()) {
+    init(
+        scanner: any DiskScanning = ScanEngine(),
+        sessionHome: String = UserHome.path,
+        sessionCatalog: @escaping @Sendable (SessionQuery) -> SessionScanReport = { SessionCatalog.scanReport($0) }
+    ) {
         self.scanner = scanner
+        self.sessionHome = sessionHome
+        self.sessionCatalog = sessionCatalog
     }
 
     func scanDirectory(_ path: String) async {
         cancelCurrentScan()
         generation &+= 1
         let generation = self.generation
+        sessionItems = []
+        sessionScanFailures = []
 
         if !ScanAccess.isSandboxed && path == "/" && !FullDiskAccess.isGranted {
             needsFullDiskAccess = true
@@ -154,6 +166,7 @@ final class DiskAnalyzer {
 
         scanResult = result
         resultIsPartial = false
+        loadSessionItems(generation: generation)
         refreshDisplayedItems()
         scanDuration = Date().timeIntervalSince(startDate)
         isScanning = false
@@ -196,7 +209,7 @@ final class DiskAnalyzer {
     @discardableResult
     func navigateToPath(_ path: String) -> Bool {
         if path == HiddenSpaceInfo.sentinelPath {
-            guard !cleanableCacheEntries().isEmpty else { return false }
+            guard !cleanableItems().isEmpty else { return false }
             currentPath = path
             displayCleanableSpace()
             return true
@@ -222,9 +235,7 @@ final class DiskAnalyzer {
     }
 
     private func displayCleanableSpace() {
-        var items = cleanableCacheEntries().map {
-            FolderItem(name: $0.name, path: $0.path, size: $0.size, isDirectory: true, itemCount: 0)
-        }
+        var items = cleanableItems()
         items.sort { $0.size == $1.size ? $0.name < $1.name : $0.size > $1.size }
         rootItems = items
         displayedTotalBytes = items.reduce(0) { $0 + $1.size }
@@ -242,7 +253,7 @@ final class DiskAnalyzer {
                 name: item.name, path: item.path, size: item.size,
                 depth: 1, relStart: cursor, relSize: share,
                 fractionOfRoot: share / 100,
-                kind: item.isDirectory ? .directory : .file,
+                kind: item.sessionPrune != nil ? .synthetic : (item.isDirectory ? .directory : .file),
                 hasHiddenChildren: false, children: []
             ))
             cursor += share
@@ -267,9 +278,54 @@ final class DiskAnalyzer {
         }
     }
 
-    func collectablePurgeableFiles() -> [CollectedFile] {
+    private func cleanableItems() -> [FolderItem] {
         cleanableCacheEntries().map {
-            CollectedFile(path: $0.path, name: $0.name, size: $0.size, isDirectory: true)
+            FolderItem(name: $0.name, path: $0.path, size: $0.size, isDirectory: true, itemCount: 0)
+        } + sessionItems
+    }
+
+    func collectablePurgeableFiles() -> [CollectedFile] {
+        cleanableItems().map { CollectedFile($0) }
+    }
+
+    private func loadSessionItems(generation: Int) {
+        sessionItems = []
+        guard !ScanAccess.isSandboxed,
+              (scanRootPath == "/" || scanRootPath == sessionHome)
+        else { return }
+        let sessionCatalog = sessionCatalog
+        let home = sessionHome
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                let query = SessionQuery(
+                    homeDirectory: URL(fileURLWithPath: home, isDirectory: true),
+                    olderThanDays: 2,
+                    harnesses: SessionHarness.archivedByDefault
+                )
+                let report = sessionCatalog(query)
+                let items = report.groups.filter {
+                    SessionHarness.archivedByDefault.contains($0.harness)
+                }.map { group in
+                    FolderItem(
+                        name: String(localized: "\(group.harness.displayName) — \(group.sessions.count) archived sessions"),
+                        path: group.sourcePath,
+                        size: group.totalBytes,
+                        isDirectory: false,
+                        itemCount: group.sessions.count,
+                        sizeIsKnown: group.sessions.allSatisfy { !$0.filePaths.isEmpty },
+                        sessionPrune: group.pruneRequest(query: query)
+                    )
+                }
+                return (items: items, failures: report.failures)
+            }.value
+            guard let self, self.generation == generation else { return }
+            self.sessionItems = result.items
+            self.sessionScanFailures = result.failures
+            if self.currentPath == HiddenSpaceInfo.sentinelPath {
+                self.displayCleanableSpace()
+            } else if self.currentPath == self.scanRootPath {
+                self.refreshDisplayedItems()
+            }
         }
     }
 
@@ -312,15 +368,16 @@ final class DiskAnalyzer {
     private func display(node: FileTree.NodeID) {
         rootItems = folderItems(for: node, limit: displayLimit(for: currentPath))
         if currentPath == scanRootPath {
-            let caches = cleanableCacheEntries()
+            let caches = cleanableItems()
             let cacheTotal = caches.reduce(0) { $0 + $1.size }
-            if cacheTotal > 0 {
+            if !caches.isEmpty {
                 let row = FolderItem(
                     name: HiddenSpaceInfo.folderName,
                     path: HiddenSpaceInfo.sentinelPath,
                     size: cacheTotal,
                     isDirectory: true,
-                    itemCount: caches.count
+                    itemCount: caches.count,
+                    sizeIsKnown: caches.allSatisfy(\.sizeIsKnown)
                 )
                 rootItems.insert(row, at: 0)
             }

@@ -329,6 +329,9 @@ struct CollectorBar: View {
         if collector.includesAppData {
             parts.append(String(localized: "App data can include documents you created in those apps."))
         }
+        if collector.includesSessionPrune {
+            parts.append(String(localized: "AI session indexes and database rows are deleted permanently. Moving to the Trash applies only to session files."))
+        }
         if !runningApps.isEmpty {
             let names = ListFormatter.localizedString(byJoining: runningApps)
             parts.append(String(localized: "Quit \(names) before deleting. Open apps can recreate their files."))

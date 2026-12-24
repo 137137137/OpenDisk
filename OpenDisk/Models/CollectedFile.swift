@@ -9,6 +9,7 @@ struct CollectedFile: Codable, Identifiable, Hashable, Sendable {
     let isDirectory: Bool
     var relatedKind: RelatedFiles.Kind?
     var relatedApp: String?
+    var sessionPrune: SessionPruneRequest?
 
     var id: String { path }
     var url: URL { URL(fileURLWithPath: path) }
@@ -22,7 +23,8 @@ struct CollectedFile: Codable, Identifiable, Hashable, Sendable {
         size: Int64,
         isDirectory: Bool,
         relatedKind: RelatedFiles.Kind? = nil,
-        relatedApp: String? = nil
+        relatedApp: String? = nil,
+        sessionPrune: SessionPruneRequest? = nil
     ) {
         self.path = path
         self.name = name
@@ -30,9 +32,13 @@ struct CollectedFile: Codable, Identifiable, Hashable, Sendable {
         self.isDirectory = isDirectory
         self.relatedKind = relatedKind
         self.relatedApp = relatedApp
+        self.sessionPrune = sessionPrune
     }
 
     init(_ item: FolderItem) {
-        self.init(path: item.path, name: item.name, size: item.size, isDirectory: item.isDirectory)
+        self.init(
+            path: item.path, name: item.name, size: item.size,
+            isDirectory: item.isDirectory, sessionPrune: item.sessionPrune
+        )
     }
 }

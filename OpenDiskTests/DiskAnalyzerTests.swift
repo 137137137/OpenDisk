@@ -411,4 +411,114 @@ struct DiskAnalyzerTests {
         #expect(analyzer.isCheckingAvailability == false)
         #expect(slow.scanCount == 1)
     }
+
+    @Test("project scans do not read the AI session catalog")
+    func projectScansDoNotReadSessionCatalog() async {
+        let calls = Mutex(0)
+        let analyzer = DiskAnalyzer(
+            scanner: FakeScanner(result: Self.makeResult(rootPath: "/Volumes/Test")),
+            sessionHome: "/tmp/opendisk-session-home",
+            sessionCatalog: { _ in
+                calls.withLock { $0 += 1 }
+                return SessionScanReport(groups: [], failures: [])
+            }
+        )
+
+        await analyzer.scanDirectory("/Volumes/Test")
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(calls.withLock { $0 } == 0)
+        #expect(!analyzer.rootItems.contains { $0.sessionPrune != nil })
+    }
+
+    @Test("home scans show typed session rows with non-draggable chart entries")
+    func homeScanShowsTypedSyntheticSessionRows() async throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenDiskSessionHome-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let record = SessionRecord(
+            id: "old", title: "Old", modifiedAt: Date(timeIntervalSince1970: 1_000),
+            sourcePath: home.appendingPathComponent("sessions.db").path, sizeBytes: 42
+        )
+        let group = SessionGroup(
+            harness: .kimi, sourcePath: record.sourcePath, sessions: [record]
+        )
+        let readOnly = SessionGroup(
+            harness: .codex, sourcePath: home.appendingPathComponent(".codex").path,
+            sessions: [record]
+        )
+        let analyzer = DiskAnalyzer(
+            scanner: FakeScanner(result: Self.makeResult(rootPath: home.path)),
+            sessionHome: home.path,
+            sessionCatalog: { _ in SessionScanReport(groups: [group, readOnly], failures: []) }
+        )
+
+        await analyzer.scanDirectory(home.path)
+        await waitUntil { analyzer.collectablePurgeableFiles().contains { $0.sessionPrune != nil } }
+
+        let collected = try #require(analyzer.collectablePurgeableFiles().first { $0.sessionPrune != nil })
+        #expect(collected.sessionPrune?.harness == .kimi)
+        #expect(analyzer.collectablePurgeableFiles().count == 1)
+        #expect(analyzer.navigateToPath(HiddenSpaceInfo.sentinelPath))
+        #expect(analyzer.rootItems.first?.sessionPrune?.homeDirectory == home)
+        #expect(analyzer.rootItems.first?.isDirectory == false)
+        #expect(analyzer.chartRoot?.children.first?.kind == .synthetic)
+    }
+
+    @Test("session-only scans remain reachable when reclaimable bytes are unknown")
+    func zeroByteSessionGroupsAreVisible() async throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenDiskSessionHome-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let record = SessionRecord(
+            id: "old", title: "Old", modifiedAt: Date(timeIntervalSince1970: 1_000),
+            sourcePath: home.appendingPathComponent("sessions.db").path
+        )
+        let group = SessionGroup(harness: .goose, sourcePath: record.sourcePath, sessions: [record])
+        let analyzer = DiskAnalyzer(
+            scanner: FakeScanner(result: Self.makeResult(rootPath: home.path)),
+            sessionHome: home.path,
+            sessionCatalog: { _ in SessionScanReport(groups: [group], failures: []) }
+        )
+
+        await analyzer.scanDirectory(home.path)
+        await waitUntil { analyzer.collectablePurgeableFiles().contains { $0.sessionPrune != nil } }
+
+        #expect(analyzer.rootItems.contains { $0.path == HiddenSpaceInfo.sentinelPath })
+        #expect(analyzer.navigateToPath(HiddenSpaceInfo.sentinelPath))
+        #expect(analyzer.rootItems.count == 1)
+        #expect(analyzer.rootItems.first?.sessionPrune?.harness == .goose)
+        #expect(analyzer.rootItems.first?.sizeIsKnown == false)
+        #expect(analyzer.chartRoot == nil)
+    }
+
+    @Test("partial session scans retain successes and expose failures until the next scan")
+    func partialSessionScanIsReportedAndReset() async throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenDiskSessionHome-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let record = SessionRecord(
+            id: "old", title: "Old", modifiedAt: Date(timeIntervalSince1970: 1_000),
+            sourcePath: home.appendingPathComponent("sessions.db").path
+        )
+        let group = SessionGroup(harness: .goose, sourcePath: record.sourcePath, sessions: [record])
+        let failure = SessionScanFailure(harness: .cursor, error: "Unreadable fixture database")
+        let analyzer = DiskAnalyzer(
+            scanner: FakeScanner(result: Self.makeResult(rootPath: home.path)),
+            sessionHome: home.path,
+            sessionCatalog: { _ in SessionScanReport(groups: [group], failures: [failure]) }
+        )
+
+        await analyzer.scanDirectory(home.path)
+        await waitUntil { !analyzer.sessionScanFailures.isEmpty }
+
+        #expect(analyzer.sessionScanFailures == [failure])
+        #expect(analyzer.collectablePurgeableFiles().count == 1)
+        await analyzer.scanDirectory("/Volumes/Test")
+        #expect(analyzer.sessionScanFailures.isEmpty)
+        #expect(analyzer.collectablePurgeableFiles().isEmpty)
+    }
 }

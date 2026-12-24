@@ -20,7 +20,7 @@ final class FileDragItem: NSObject, NSPasteboardWriting {
     }
 
     private var fileURL: NSURL? {
-        exportsFileURL && !file.path.hasPrefix("::") ? file.url as NSURL : nil
+        exportsFileURL && file.sessionPrune == nil && !file.path.hasPrefix("::") ? file.url as NSURL : nil
     }
 
     func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {

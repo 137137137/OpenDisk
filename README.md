@@ -65,6 +65,12 @@ Rescanning the same drive with OpenDisk is 20 to 28 times faster than the first 
 
 **Is deleting safe?** When you empty the Collector you choose between deleting permanently, which frees the space right away, and moving to the Trash, which lets you put things back later. Either way, check what's in it first. OpenDisk won't let you delete system folders, your home folder, or your Library.
 
+**Can it clean archived AI chats?** After a completed home-folder or whole-disk scan in the downloaded version, Purgeable Space lists recognized archived local sessions older than two days from Claude Desktop, Claude Code, Kimi Code, Cursor, Goose, and OpenCode. Review each group in the Collector before pruning. Records are checked again before removal; changed, malformed, or symlinked records are skipped. Support is limited to recognized local schemas, covered by synthetic session fixtures rather than every release of the affected apps. Quit the affected apps and agents before cleanup: revalidation does not lock their files against concurrent updates. If the window subtitle says **AI session scan incomplete**, results cover only the stores that could be read; close the affected apps and rescan.
+
+Session files can move to the Trash, while session index and database entries are removed permanently. Restoring files from the Trash does not restore their index entries. Database rows are backed up under `~/.local/share/opendisk/session-backups`; these private backups contain chat data and have no automatic restore command. The application folders and database files stay in place. Reclaimable bytes are unknown for database-only entries, and removing rows does not immediately shrink a SQLite database file. A failure can leave some files already moved or removed; rescan before retrying.
+
+Automatic cleanup covers local storage only. Codex is excluded because its deletion API can affect related threads and provider-managed state beyond the reviewed local archive. OpenDisk does not invoke that deletion API or delete cloud chats.
+
 **Does it send any data?** No. The downloaded version checks opendisk.app for updates, and that's the only network request it makes. There are no analytics or accounts.
 
 ## Build from source
