@@ -67,11 +67,21 @@ public struct SessionPruneRequest: Codable, Hashable, Sendable {
     public let harness: SessionHarness
     public let homeDirectory: URL
     public let olderThanDays: Int
+    public let sourcePath: String
+    public let sessions: [SessionRecord]
 
-    public init(harness: SessionHarness, homeDirectory: URL, olderThanDays: Int = 2) {
+    public init(
+        harness: SessionHarness,
+        homeDirectory: URL,
+        olderThanDays: Int = 2,
+        sourcePath: String = "",
+        sessions: [SessionRecord] = []
+    ) {
         self.harness = harness
         self.homeDirectory = homeDirectory
         self.olderThanDays = olderThanDays
+        self.sourcePath = sourcePath
+        self.sessions = sessions
     }
 
     func query(now: Date = Date()) -> SessionQuery {
@@ -126,7 +136,9 @@ public struct SessionGroup: Identifiable, Codable, Hashable, Sendable {
         SessionPruneRequest(
             harness: harness,
             homeDirectory: query.homeDirectory,
-            olderThanDays: query.olderThanDays
+            olderThanDays: query.olderThanDays,
+            sourcePath: sourcePath,
+            sessions: sessions
         )
     }
 }

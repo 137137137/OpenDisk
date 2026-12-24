@@ -411,4 +411,53 @@ struct DiskAnalyzerTests {
         #expect(analyzer.isCheckingAvailability == false)
         #expect(slow.scanCount == 1)
     }
+
+    @Test("project scans do not read the AI session catalog")
+    func projectScansDoNotReadSessionCatalog() async {
+        let calls = Mutex(0)
+        let analyzer = DiskAnalyzer(
+            scanner: FakeScanner(result: Self.makeResult(rootPath: "/Volumes/Test")),
+            sessionHome: "/tmp/opendisk-session-home",
+            sessionCatalog: { _ in
+                calls.withLock { $0 += 1 }
+                return []
+            }
+        )
+
+        await analyzer.scanDirectory("/Volumes/Test")
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(calls.withLock { $0 } == 0)
+        #expect(!analyzer.rootItems.contains { $0.sessionPrune != nil })
+    }
+
+    @Test("home scans show typed session rows with non-draggable chart entries")
+    func homeScanShowsTypedSyntheticSessionRows() async throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenDiskSessionHome-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let record = SessionRecord(
+            id: "old", title: "Old", modifiedAt: Date(timeIntervalSince1970: 1_000),
+            sourcePath: home.appendingPathComponent("sessions.db").path, sizeBytes: 42
+        )
+        let group = SessionGroup(
+            harness: .kimi, sourcePath: record.sourcePath, sessions: [record]
+        )
+        let analyzer = DiskAnalyzer(
+            scanner: FakeScanner(result: Self.makeResult(rootPath: home.path)),
+            sessionHome: home.path,
+            sessionCatalog: { _ in [group] }
+        )
+
+        await analyzer.scanDirectory(home.path)
+        await waitUntil { analyzer.collectablePurgeableFiles().contains { $0.sessionPrune != nil } }
+
+        let collected = try #require(analyzer.collectablePurgeableFiles().first { $0.sessionPrune != nil })
+        #expect(collected.sessionPrune?.harness == .kimi)
+        #expect(analyzer.navigateToPath(HiddenSpaceInfo.sentinelPath))
+        #expect(analyzer.rootItems.first?.sessionPrune?.homeDirectory == home)
+        #expect(analyzer.rootItems.first?.isDirectory == false)
+        #expect(analyzer.chartRoot?.children.first?.kind == .synthetic)
+    }
 }

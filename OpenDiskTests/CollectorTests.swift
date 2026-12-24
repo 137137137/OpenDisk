@@ -394,4 +394,73 @@ struct CollectorTests {
         let allExist = files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
         #expect(allExist)
     }
+
+    @Test("typed session requests survive FolderItem conversion")
+    func sessionRequestSurvivesFolderItemConversion() throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = try makeFile("sessions.db", in: root)
+        let request = SessionPruneRequest(harness: .kimi, homeDirectory: root)
+        let row = FolderItem(
+            name: "Kimi Code — 3 archived sessions", path: database.path,
+            size: 42, isDirectory: false, itemCount: 3, sessionPrune: request
+        )
+
+        let collected = CollectedFile(row)
+        let collector = Collector()
+        collector.add(collected)
+
+        #expect(collected.sessionPrune == request)
+        #expect(collector.includesSessionPrune)
+    }
+
+    @Test("session cleanup uses the typed pruner and never unlinks the database")
+    func sessionCleanupUsesTypedPruner() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = try makeFile("sessions.db", in: root)
+        let request = SessionPruneRequest(harness: .kimi, homeDirectory: root)
+        let requests = Mutex<[SessionPruneRequest]>([])
+        let collector = Collector(sessionPruner: { request, _ in
+            requests.withLock { $0.append(request) }
+            return SessionPruneResult(attempted: 3, deleted: 3, failed: [], remaining: 0)
+        })
+        collector.add(CollectedFile(
+            path: database.path, name: database.name, size: 42,
+            isDirectory: false, sessionPrune: request
+        ))
+
+        let result = await collector.deleteAll()
+
+        #expect(requests.withLock { $0 } == [request])
+        #expect(result.deletedCount == 1)
+        #expect(result.freedBytes == 42)
+        #expect(collector.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: database.path))
+    }
+
+    @Test("failed session cleanup retains the row and the database")
+    func failedSessionCleanupRetainsRow() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = try makeFile("sessions.db", in: root)
+        let request = SessionPruneRequest(harness: .kimi, homeDirectory: root)
+        let collector = Collector(sessionPruner: { _, _ in
+            SessionPruneResult(
+                attempted: 1, deleted: 0,
+                failed: [SessionPruneFailure(sessionID: "old", error: "changed")], remaining: 1
+            )
+        })
+        collector.add(CollectedFile(
+            path: database.path, name: database.name, size: 42,
+            isDirectory: false, sessionPrune: request
+        ))
+
+        let result = await collector.deleteAll()
+
+        #expect(result.deletedCount == 0)
+        #expect(result.failures.first?.error == "changed")
+        #expect(collector.contains(path: database.path))
+        #expect(FileManager.default.fileExists(atPath: database.path))
+    }
 }

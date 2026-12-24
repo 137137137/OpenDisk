@@ -41,9 +41,17 @@ final class Collector {
 
     typealias Trasher = @Sendable (URL) throws -> Void
     private let trasher: Trasher
+    typealias SessionPruner = @Sendable (SessionPruneRequest, Disposal) throws -> SessionPruneResult
+    private let sessionPruner: SessionPruner
 
-    init(trasher: @escaping Trasher = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
+    init(
+        trasher: @escaping Trasher = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
+        sessionPruner: @escaping SessionPruner = {
+            try SessionCleaner.prune($0, trash: $1 == .trash)
+        }
+    ) {
         self.trasher = trasher
+        self.sessionPruner = sessionPruner
     }
 
     private var undoStack: [[CollectedFile]] = []
@@ -184,6 +192,7 @@ final class Collector {
     }
 
     var includesAppData: Bool { items.contains { $0.relatedKind?.mayHoldUserData == true } }
+    var includesSessionPrune: Bool { items.contains { $0.sessionPrune != nil } }
 
     private func insertRelated(_ file: CollectedFile) {
         appendOne(file)
@@ -259,8 +268,15 @@ final class Collector {
                 disposal: disposal, currentName: file.name, completed: index, total: total, freedBytes: freed
             )
             let trasher = self.trasher
+            let sessionPruner = self.sessionPruner
             let failure = await Task.detached(priority: .userInitiated) { () -> String? in
                 do {
+                    if let request = file.sessionPrune {
+                        let outcome = try sessionPruner(request, disposal)
+                        return outcome.failed.isEmpty
+                            ? nil
+                            : outcome.failed.map(\.error).joined(separator: "; ")
+                    }
                     switch disposal {
                     case .delete: try FileManager.default.removeItem(atPath: file.path)
                     case .trash: try trasher(URL(fileURLWithPath: file.path))

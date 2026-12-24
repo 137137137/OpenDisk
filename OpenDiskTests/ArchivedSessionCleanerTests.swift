@@ -215,13 +215,34 @@ final class ArchivedSessionCleanerTests: XCTestCase {
         let recentTimestamp = Int64(current.addingTimeInterval(-86_400).timeIntervalSince1970 * 1_000)
         try write(#"{"sessionId":"local_old","isArchived":true,"lastActivityAt":\#(oldTimestamp)}"#, to: old)
         try write(#"{"sessionId":"local_recent","isArchived":true,"lastActivityAt":\#(recentTimestamp)}"#, to: recent)
-        let request = SessionPruneRequest(harness: .claudeDesktop, homeDirectory: home)
+        let reviewQuery = SessionQuery(homeDirectory: home, now: current)
+        let group = try SessionCatalog.scan(.claudeDesktop, query: reviewQuery)
+        let request = group.pruneRequest(query: reviewQuery)
 
         let result = try SessionCleaner.prune(request, trash: false)
 
         XCTAssertEqual(result.deleted, 1)
         XCTAssertFalse(manager.fileExists(atPath: old.path))
         XCTAssertTrue(manager.fileExists(atPath: recent.path))
+    }
+
+    func testTypedRequestRejectsSessionUnarchivedAfterReview() throws {
+        let directory = home.appendingPathComponent(
+            "Library/Application Support/Claude/claude-code-sessions/account/org", isDirectory: true
+        )
+        let file = directory.appendingPathComponent("local_old.json")
+        let timestamp = Int64(Date().addingTimeInterval(-5 * 86_400).timeIntervalSince1970 * 1_000)
+        try write(#"{"sessionId":"local_old","isArchived":true,"lastActivityAt":\#(timestamp)}"#, to: file)
+        let reviewQuery = SessionQuery(homeDirectory: home)
+        let group = try SessionCatalog.scan(.claudeDesktop, query: reviewQuery)
+        let request = group.pruneRequest(query: reviewQuery)
+        try write(#"{"sessionId":"local_old","isArchived":false,"lastActivityAt":\#(timestamp)}"#, to: file)
+
+        let result = try SessionCleaner.prune(request, trash: false)
+
+        XCTAssertEqual(result.deleted, 0)
+        XCTAssertEqual(result.failed.count, 1)
+        XCTAssertTrue(manager.fileExists(atPath: file.path))
     }
 
     private var query: SessionQuery {

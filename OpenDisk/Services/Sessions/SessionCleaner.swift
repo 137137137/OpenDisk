@@ -44,8 +44,12 @@ public enum SessionCleaner {
 
     public static func prune(_ request: SessionPruneRequest, trash: Bool) throws -> SessionPruneResult {
         let query = request.query()
-        let group = try SessionCatalog.scan(request.harness, query: query)
-        return try prune(group: group, query: query, trash: trash)
+        let reviewed = SessionGroup(
+            harness: request.harness,
+            sourcePath: request.sourcePath,
+            sessions: request.sessions
+        )
+        return try prune(group: reviewed, query: query, trash: trash)
     }
 
     public static func prune(group: SessionGroup, query: SessionQuery, trash: Bool) throws -> SessionPruneResult {
