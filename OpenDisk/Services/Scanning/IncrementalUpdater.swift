@@ -45,12 +45,47 @@ enum IncrementalUpdater {
             metrics.completeStep()
         }
 
-        guard !isCancelled() else { return false }
+        let retried = await retryUnreadableDirectories(
+            in: tree, rootPath: rootPath, reader: reader,
+            allowedDevices: allowedDevices, exclusions: exclusions,
+            hardLinks: hardLinks, metrics: metrics, isCancelled: isCancelled
+        )
+        guard retried, !isCancelled() else { return false }
         refreshLargeFileSizes(in: tree)
         metrics.completeStep()
         tree.withLock { current in
             current.normalizeHardLinks()
             current.compactIfFragmented()
+        }
+        return true
+    }
+
+    /// Granting access to a folder doesn't change anything on disk, so no file system event reports it.
+    private static func retryUnreadableDirectories(
+        in tree: borrowing Mutex<FileTree>,
+        rootPath: String,
+        reader: BulkDirectoryReader,
+        allowedDevices: Set<dev_t>,
+        exclusions: ScanExclusions,
+        hardLinks: HardLinkPolicy,
+        metrics: ScanMetrics,
+        isCancelled: @escaping @Sendable () -> Bool
+    ) async -> Bool {
+        let paths = tree.withLock { current in
+            current.unreadableDirectories.map { current.path(of: $0) }
+        }
+        for path in paths {
+            if isCancelled() { return false }
+            guard case .contents = reader.read(
+                directoryAt: path, allowedDevices: allowedDevices
+            ) else { continue }
+            let consistent = await rescanSubtree(
+                at: path, rootPath: rootPath,
+                tree: tree, allowedDevices: allowedDevices,
+                exclusions: exclusions, hardLinks: hardLinks,
+                metrics: metrics, isCancelled: isCancelled
+            )
+            guard consistent else { return false }
         }
         return true
     }
@@ -102,10 +137,12 @@ enum IncrementalUpdater {
     ) async -> Bool {
         guard let node = resolveTarget(at: path, rootPath: rootPath, in: tree) else { return true }
 
-        guard case .contents(var contents, let device) = reader.read(
-            directoryAt: path, allowedDevices: allowedDevices
-        ) else {
-            tree.withLock { $0.removeAllChildren(of: node) }
+        let outcome = reader.read(directoryAt: path, allowedDevices: allowedDevices)
+        guard case .contents(var contents, let device) = outcome else {
+            tree.withLock {
+                $0.removeAllChildren(of: node)
+                if case .unreadable = outcome { $0.setUnreadable(node, true) }
+            }
             return true
         }
         contents.removeExcluded(inDirectory: path, using: exclusions)
@@ -125,6 +162,7 @@ enum IncrementalUpdater {
                 survivingDirectories[current.name(of: child)] = child
             }
             current.removeAllChildren(of: node)
+            current.setUnreadable(node, false)
 
             for file in contents.files {
                 let id = current.addNode(
@@ -208,6 +246,7 @@ enum IncrementalUpdater {
             guard hardLinks.allows(key, at: scanned.path(of: id)) else { return false }
         }
         tree.withLock { current in
+            current.setUnreadable(node, scanned.isUnreadable(FileTree.rootID))
             for child in scanned.children(of: FileTree.rootID) {
                 current.adoptSubtree(from: scanned, otherNode: child, under: node)
             }
