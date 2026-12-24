@@ -7,7 +7,7 @@ final class ArchivedSessionCommandTests: XCTestCase {
 
     override func setUpWithError() throws {
         let temporary = FileManager.default.temporaryDirectory
-            .appendingPathComponent("puremac-session-commands-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("opendisk-session-commands-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         home = temporary.resolvingSymlinksInPath()
     }

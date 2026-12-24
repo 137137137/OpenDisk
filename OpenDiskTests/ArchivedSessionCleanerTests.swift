@@ -9,7 +9,7 @@ final class ArchivedSessionCleanerTests: XCTestCase {
 
     override func setUpWithError() throws {
         let temporary = manager.temporaryDirectory
-            .appendingPathComponent("puremac-session-cleaner-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("opendisk-session-cleaner-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: temporary, withIntermediateDirectories: true)
         home = temporary.resolvingSymlinksInPath()
     }
