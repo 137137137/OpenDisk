@@ -106,7 +106,7 @@ enum TraversalScanner {
         let devices = (allowedDevices ?? []).union([rootDevice])
         let state = WorkState(maxWorkers: workerCount ?? subtreeWorkerCount, focus: focus)
 
-        let tree = Mutex(FileTree(rootName: rootName))
+        let tree = Mutex(FileTree(rootName: rootName, rootFileID: VolumeAttributes.fileID(ofPath: path)))
         onPartialTreeAvailable { tree.withLock { $0 } }
         let seenMultiLinkFiles = Mutex(Set<FileTree.HardLinkKey>())
 
@@ -186,7 +186,7 @@ enum TraversalScanner {
 
             let directoryPrefix = item.path.directoryPrefix
             var discovered: [WorkItem] = []
-            discovered.reserveCapacity(contents.subdirectoryNames.count)
+            discovered.reserveCapacity(contents.subdirectories.count)
 
             tree.withLock { tree in
                 for (index, file) in contents.files.enumerated() {
@@ -202,12 +202,12 @@ enum TraversalScanner {
                         )
                     }
                 }
-                for name in contents.subdirectoryNames {
+                for entry in contents.subdirectories {
                     let id = tree.addNode(
-                        name: name, parent: item.directoryID,
-                        size: 0, isDirectory: true
+                        name: entry.name, parent: item.directoryID,
+                        size: 0, isDirectory: true, fileID: entry.fileID
                     )
-                    discovered.append(WorkItem(directoryID: id, path: directoryPrefix + name))
+                    discovered.append(WorkItem(directoryID: id, path: directoryPrefix + entry.name))
                 }
                 for name in contents.mountPointNames {
                     tree.addNode(
@@ -219,7 +219,7 @@ enum TraversalScanner {
 
             metrics.add(
                 bytes: directoryBytes,
-                items: contents.files.count + contents.subdirectoryNames.count
+                items: contents.files.count + contents.subdirectories.count
                     + contents.mountPointNames.count
             )
             launch(state.push(discovered))

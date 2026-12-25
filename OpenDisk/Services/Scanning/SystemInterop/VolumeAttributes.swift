@@ -28,6 +28,12 @@ enum VolumeAttributes {
         return info.st_dev
     }
 
+    static func fileID(ofPath path: String) -> UInt64 {
+        var info = stat()
+        guard stat(path, &info) == 0 else { return 0 }
+        return UInt64(info.st_ino)
+    }
+
     struct Mount: Sendable {
         let path: String
         let fileSystem: String

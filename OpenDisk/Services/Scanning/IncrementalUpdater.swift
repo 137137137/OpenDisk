@@ -12,6 +12,9 @@ enum IncrementalUpdater {
         metrics: ScanMetrics,
         isCancelled: @escaping @Sendable () -> Bool
     ) async -> Bool {
+        guard tree.withLock({ $0.fileID(of: FileTree.rootID) }) == VolumeAttributes.fileID(ofPath: rootPath)
+        else { return false }
+
         let reader = BulkDirectoryReader()
         let hardLinks = HardLinkPolicy(
             known: tree.withLock { $0.hardLinkKeys }, capturedAt: capturedAt
@@ -139,14 +142,16 @@ enum IncrementalUpdater {
                 }
                 updatedBytes += file.size
             }
-            for name in contents.subdirectoryNames {
-                if let existing = survivingDirectories[name] {
+            for entry in contents.subdirectories {
+                if let existing = survivingDirectories[entry.name],
+                   current.fileID(of: existing) == entry.fileID {
                     current.link(existing, under: node)
                 } else {
                     let id = current.addNode(
-                        name: name, parent: node, size: 0, isDirectory: true
+                        name: entry.name, parent: node, size: 0,
+                        isDirectory: true, fileID: entry.fileID
                     )
-                    newSubdirectories.append((name, id))
+                    newSubdirectories.append((entry.name, id))
                 }
             }
             for name in contents.mountPointNames {
@@ -156,7 +161,7 @@ enum IncrementalUpdater {
 
         metrics.add(
             bytes: updatedBytes,
-            items: contents.files.count + contents.subdirectoryNames.count
+            items: contents.files.count + contents.subdirectories.count
         )
 
         for (name, id) in newSubdirectories {
