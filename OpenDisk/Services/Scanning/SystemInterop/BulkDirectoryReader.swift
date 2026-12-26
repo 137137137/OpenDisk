@@ -8,9 +8,14 @@ struct DirectoryFileEntry {
     let linkCount: UInt32
 }
 
+struct SubdirectoryEntry {
+    let name: String
+    let fileID: UInt64
+}
+
 struct DirectoryContents {
     var files: [DirectoryFileEntry] = []
-    var subdirectoryNames: [String] = []
+    var subdirectories: [SubdirectoryEntry] = []
     var mountPointNames: [String] = []
 }
 
@@ -74,7 +79,7 @@ final class BulkDirectoryReader {
 
         var contents = DirectoryContents()
         contents.files.reserveCapacity(128)
-        contents.subdirectoryNames.reserveCapacity(32)
+        contents.subdirectories.reserveCapacity(32)
 
         while true {
             let count = getattrlistbulk(fd, &request, buffer, Self.bufferSize, 0)
@@ -153,7 +158,7 @@ final class BulkDirectoryReader {
             if mountStatus != 0 {
                 contents.mountPointNames.append(name)
             } else {
-                contents.subdirectoryNames.append(name)
+                contents.subdirectories.append(SubdirectoryEntry(name: name, fileID: fileID))
             }
             return
         }

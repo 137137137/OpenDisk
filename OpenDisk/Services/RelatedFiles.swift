@@ -280,8 +280,8 @@ enum RelatedFiles {
         else { return 0 }
         let files = contents.files.reduce(Int64(0)) { $0 + $1.size }
         return await withTaskGroup(of: Int64.self) { group in
-            for name in contents.subdirectoryNames {
-                let subdirectory = path + "/" + name
+            for entry in contents.subdirectories {
+                let subdirectory = path + "/" + entry.name
                 group.addTask { walk(subdirectory, devices: devices) }
             }
             return await group.reduce(files, +)
@@ -295,7 +295,7 @@ enum RelatedFiles {
         while let directory = pending.popLast() {
             guard case .contents(let contents, _) = reader.read(directoryAt: directory, allowedDevices: devices) else { continue }
             for file in contents.files { total += file.size }
-            for name in contents.subdirectoryNames { pending.append(directory + "/" + name) }
+            for entry in contents.subdirectories { pending.append(directory + "/" + entry.name) }
         }
         return total
     }

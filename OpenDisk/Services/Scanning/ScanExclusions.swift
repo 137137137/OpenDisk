@@ -109,7 +109,7 @@ extension DirectoryContents {
         guard !exclusions.isEmpty else { return }
         let matcher = exclusions.matcher(forDirectory: path)
         files.removeAll { matcher.excludes($0.name) }
-        subdirectoryNames.removeAll { matcher.excludes($0) }
+        subdirectories.removeAll { matcher.excludes($0.name) }
         mountPointNames.removeAll { matcher.excludes($0) }
     }
 }
