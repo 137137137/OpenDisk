@@ -41,6 +41,7 @@ struct FileTree: Sendable {
     private var names: [String]
     private var hardLinks: [NodeID: HardLink] = [:]
     private var directoryFileIDs: [DirectoryFileID] = []
+    private var unreadable: Set<NodeID> = []
 
     init(rootName: String, rootFileID: UInt64 = 0) {
         nodes = [Node(
@@ -115,6 +116,22 @@ struct FileTree: Sendable {
 
     var hardLinkedNodes: [(id: NodeID, key: HardLinkKey)] {
         hardLinks.map { ($0.key, $0.value.key) }
+    }
+
+    mutating func setUnreadable(_ id: NodeID, _ isUnreadable: Bool) {
+        if isUnreadable {
+            unreadable.insert(id)
+        } else {
+            unreadable.remove(id)
+        }
+    }
+
+    func isUnreadable(_ id: NodeID) -> Bool { unreadable.contains(id) }
+
+    var unreadableDirectories: [NodeID] {
+        guard !unreadable.isEmpty else { return [] }
+        let reachable = reachabilityBitmap()
+        return unreadable.filter { reachable[Int($0)] }.sorted()
     }
 
     func reachableFiles(allocatedAtLeast minimum: Int64) -> [NodeID] {
@@ -377,6 +394,7 @@ struct FileTree: Sendable {
             guard reachable[Int(entry.node)] else { return nil }
             return DirectoryFileID(node: newIDs[Int(entry.node)], fileID: entry.fileID)
         }
+        unreadable = Set(unreadable.lazy.filter { reachable[Int($0)] }.map { newIDs[Int($0)] })
         nodes = newNodes
         names = newNames
         hardLinks = newHardLinks
@@ -417,6 +435,7 @@ struct FileTree: Sendable {
     private mutating func mergeChildren(
         of directory: NodeID, from other: FileTree, otherDirectory: NodeID
     ) {
+        if other.unreadable.contains(otherDirectory) { unreadable.insert(directory) }
         for otherChild in other.children(of: otherDirectory) {
             let childName = other.name(of: otherChild)
             if other.isDirectory(otherChild), let existing = child(of: directory, named: childName) {
@@ -463,7 +482,7 @@ struct FileTree: Sendable {
         }
         let blobLength = nameBlob.count
 
-        var data = Data(capacity: count * 29 + blobLength + directoryFileIDs.count * 12 + 20)
+        var data = Data(capacity: count * 29 + blobLength + directoryFileIDs.count * 12 + unreadable.count * 4 + 24)
         func append<T>(_ value: T) {
             withUnsafeBytes(of: value) { data.append(contentsOf: $0) }
         }
@@ -491,6 +510,9 @@ struct FileTree: Sendable {
         appendArray(linkedIDs.map { hardLinks[$0]!.key.fileID })
         appendArray(linkedIDs.map { hardLinks[$0]!.allocatedSize })
 
+        append(UInt32(unreadable.count))
+        appendArray(unreadable.sorted())
+
         append(UInt32(directoryFileIDs.count))
         appendArray(directoryFileIDs.map(\.node))
         appendArray(directoryFileIDs.map(\.fileID))
@@ -500,7 +522,7 @@ struct FileTree: Sendable {
     init?(serializedData data: Data) {
         let result: (
             nodes: [Node], names: [String], hardLinks: [NodeID: HardLink],
-            directoryFileIDs: [DirectoryFileID]
+            unreadable: Set<NodeID>, directoryFileIDs: [DirectoryFileID]
         )? = data.withUnsafeBytes { raw in
             var offset = 0
             func read<T>(_ type: T.Type) -> T? {
@@ -578,6 +600,10 @@ struct FileTree: Sendable {
                     allocatedSize: allocatedSizes[index]
                 )
             }
+            guard let unreadableCount = read(UInt32.self), unreadableCount <= count32,
+                  let unreadableIDs = readArray(NodeID.self, count: Int(unreadableCount)),
+                  unreadableIDs.allSatisfy({ $0 >= Self.rootID && $0 < bound && rebuiltNodes[Int($0)].isDirectory })
+            else { return nil }
             guard let directoryCount = read(UInt32.self), directoryCount <= count32,
                   let directories = readArray(NodeID.self, count: Int(directoryCount)),
                   let directoryIDs = readArray(UInt64.self, count: Int(directoryCount)) else { return nil }
@@ -589,12 +615,13 @@ struct FileTree: Sendable {
                 rebuiltFileIDs.append(DirectoryFileID(node: node, fileID: fileID))
                 previous = node
             }
-            return (rebuiltNodes, rebuiltNames, rebuiltHardLinks, rebuiltFileIDs)
+            return (rebuiltNodes, rebuiltNames, rebuiltHardLinks, Set(unreadableIDs), rebuiltFileIDs)
         }
         guard let result else { return nil }
         nodes = result.nodes
         names = result.names
         hardLinks = result.hardLinks
+        unreadable = result.unreadable
         directoryFileIDs = result.directoryFileIDs
     }
 
@@ -615,6 +642,7 @@ struct FileTree: Sendable {
             if let link = other.hardLinks[source] {
                 hardLinks[copy] = link
             }
+            if other.unreadable.contains(source) { unreadable.insert(copy) }
             var child = other.nodes[Int(source)].firstChild
             while child != Self.noNode {
                 stack.append((child, copy))

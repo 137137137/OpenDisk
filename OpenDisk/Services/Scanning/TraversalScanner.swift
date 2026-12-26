@@ -100,8 +100,9 @@ enum TraversalScanner {
         onPartialTreeAvailable: (@escaping PartialTreeProvider) -> Void = { _ in }
     ) async -> FileTree {
         guard let rootDevice = VolumeAttributes.deviceID(ofPath: path) else {
-            metrics.addUnreadable()
-            return FileTree(rootName: rootName)
+            var tree = FileTree(rootName: rootName)
+            tree.setUnreadable(FileTree.rootID, true)
+            return tree
         }
         let devices = (allowedDevices ?? []).union([rootDevice])
         let state = WorkState(maxWorkers: workerCount ?? subtreeWorkerCount, focus: focus)
@@ -163,7 +164,9 @@ enum TraversalScanner {
                 directoryAt: item.path, allowedDevices: allowedDevices
             )
             guard case .contents(var contents, let device) = outcome else {
-                if case .unreadable = outcome { metrics.addUnreadable() }
+                if case .unreadable = outcome {
+                    tree.withLock { $0.setUnreadable(item.directoryID, true) }
+                }
                 continue
             }
             contents.removeExcluded(inDirectory: item.path, using: exclusions)
