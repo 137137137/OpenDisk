@@ -60,7 +60,6 @@ enum IncrementalUpdater {
         return true
     }
 
-    /// Granting access to a folder doesn't change anything on disk, so no file system event reports it.
     private static func retryUnreadableDirectories(
         in tree: borrowing Mutex<FileTree>,
         rootPath: String,
