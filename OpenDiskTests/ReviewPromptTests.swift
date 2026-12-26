@@ -12,11 +12,10 @@ struct ReviewPromptTests {
         return defaults
     }
 
-    @Test func asksOnTheThirdCompletedScan() {
-        let prompt = ReviewPrompt(defaults: makeDefaults(), version: "1.6.2")
-        #expect(prompt.recordCompletedScan() == false)
-        #expect(prompt.recordCompletedScan() == false)
+    @Test func asksOnTheFirstCompletedScan() {
+        let prompt = ReviewPrompt(defaults: makeDefaults(), version: "1.6.3")
         #expect(prompt.recordCompletedScan() == true)
+        #expect(prompt.recordCompletedScan() == false)
     }
 
     @Test func asksOnlyOncePerVersion() {

@@ -5,7 +5,7 @@ import Foundation
 struct ReviewPrompt {
     static let writeReviewURL = URL(string: "macappstore://apps.apple.com/app/id6793260558?action=write-review")!
     static let minimumFreedBytes: Int64 = 500_000_000
-    static let scansBeforeAsking = 3
+    static let scansBeforeAsking = 1
 
     static var isAvailable: Bool {
         #if canImport(Sparkle)
