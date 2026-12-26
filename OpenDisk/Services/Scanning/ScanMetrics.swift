@@ -4,7 +4,6 @@ final class ScanMetrics: Sendable {
     private struct Counters {
         var scannedBytes: Int64 = 0
         var itemsScanned: Int64 = 0
-        var unreadableDirectories = 0
         var phase: ScanPhase = .scanning
         var stepsCompleted = 0
         var stepsTotal = 0
@@ -14,14 +13,6 @@ final class ScanMetrics: Sendable {
 
     func setPhase(_ phase: ScanPhase) {
         state.withLock { $0.phase = phase }
-    }
-
-    var unreadableDirectories: Int {
-        state.withLock { $0.unreadableDirectories }
-    }
-
-    func addUnreadable() {
-        state.withLock { $0.unreadableDirectories += 1 }
     }
 
     func beginSteps(total: Int) {

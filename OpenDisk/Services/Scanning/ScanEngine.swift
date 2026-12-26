@@ -126,7 +126,7 @@ final class ScanEngine: DiskScanning {
 
         return ScanResult(
             rootPath: path, tree: tree,
-            unreadableDirectories: metrics.unreadableDirectories
+            unreadableDirectories: tree.unreadableDirectories.count
         )
     }
 
