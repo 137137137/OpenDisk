@@ -18,6 +18,7 @@ struct TreemapLayout: Equatable {
         let expanded: Bool
         var frame: CGRect
         var isProtected = false
+        var category = FileCategory.folder
         var destination: String?
 
         var isVisible: Bool { min(frame.width, frame.height) > 3 }
@@ -174,6 +175,7 @@ struct TreemapLayout: Equatable {
                 kind: first.item?.kind ?? .synthetic, branch: color, variant: depth == 1 ? color : variant,
                 expanded: expanded, frame: bounds,
                 isProtected: first.item.map { $0.kind != .synthetic && ProtectedPaths.isProtected($0.path) } ?? false,
+                category: first.item.map(FileCategory.dominant) ?? .folder,
                 destination: shown?.path == first.item?.path ? nil : shown?.path
             ))
             if expanded, let item = shown {

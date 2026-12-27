@@ -6,6 +6,7 @@ struct SettingsView: View {
     @State private var isCheckingAccess = false
     @AppStorage("fda_show_prompt_at_startup") private var showPromptAtStartup = true
     @AppStorage(FreeSpaceInfo.defaultsKey) private var showFreeSpace = true
+    @AppStorage(TreemapColoring.defaultsKey) private var treemapColoring = TreemapColoring.folder
     @AppStorage(ReviewPrompt.enabledKey) private var asksForRating = true
     @State private var keyBindings = KeyBindingStore.shared
     @State private var language = AppLanguage.current
@@ -96,6 +97,13 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Treemap colors", selection: $treemapColoring) {
+                    Text("Folder").tag(TreemapColoring.folder)
+                    Text("Kind").tag(TreemapColoring.kind)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings.treemapColoring")
+
                 Toggle(isOn: $showFreeSpace) {
                     VStack(alignment: .leading) {
                         Text("Show free space on the chart")

@@ -8,6 +8,8 @@ struct TreemapView: View {
     let goBack: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage(TreemapColoring.defaultsKey) private var coloring = TreemapColoring.folder
     @State private var layout = TreemapLayout.empty
     @State private var previous: TreemapLayout?
     @State private var started = Date.distantPast
@@ -53,7 +55,10 @@ struct TreemapView: View {
                     let visible = resized
                         ? TreemapLayout(root: root, in: size, freeBytes: freeBytes, previous: layout)
                         : frame(at: tick.date)
-                    TreemapSurface(layout: visible, revision: revision, onSelectDirectory: onSelectDirectory)
+                    TreemapSurface(
+                        layout: visible, revision: revision, colorsByKind: coloring == .kind,
+                        onSelectDirectory: onSelectDirectory
+                    )
                 }
                 .clipped()
                 .task(id: input) {
@@ -80,9 +85,33 @@ struct TreemapView: View {
                     }
                 }
             }
+            if coloring == .kind {
+                legend
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("analysis.treemap")
+    }
+
+    private var legend: some View {
+        let shown = Set(layout.tiles.lazy.filter { $0.isVisible && !$0.expanded && $0.kind != .synthetic }.map(\.category))
+        return LegendFlow(spacing: 10, lineSpacing: 4) {
+            ForEach(FileCategory.allCases.filter(shown.contains), id: \.rawValue) { category in
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .fill(Color(cgColor: TreemapDrawing.legendColor(for: category, dark: scheme == .dark)))
+                        .frame(width: 9, height: 9)
+                    Text(verbatim: category.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+        .accessibilityIdentifier("treemap.legend")
     }
 
     private func frame(at date: Date) -> TreemapLayout {
@@ -92,9 +121,47 @@ struct TreemapView: View {
     }
 }
 
+private struct LegendFlow: Layout {
+    let spacing: CGFloat
+    let lineSpacing: CGFloat
+
+    private func place(_ subviews: Subviews, width: CGFloat) -> (points: [CGPoint], size: CGSize) {
+        var points: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + lineSpacing
+                lineHeight = 0
+            }
+            points.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return (points, CGSize(width: widest, height: y + lineHeight))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        place(subviews, width: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let points = place(subviews, width: bounds.width).points
+        for (subview, point) in zip(subviews, points) {
+            subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
+        }
+    }
+}
+
 private struct TreemapSurface: View {
     let layout: TreemapLayout
     let revision: Int
+    let colorsByKind: Bool
     let onSelectDirectory: (String) -> Void
 
     @Environment(ChartHover.self) private var hover: ChartHover?
@@ -114,7 +181,7 @@ private struct TreemapSurface: View {
         ZStack {
             TreemapCanvas(
                 layout: layout, dark: scheme == .dark, highContrast: highContrast,
-                style: TreemapDrawing.Style(collected: collector.pathSet)
+                style: TreemapDrawing.Style(colorsByKind: colorsByKind, collected: collector.pathSet)
             )
                 .equatable()
                 .id(revision)

@@ -14,6 +14,7 @@ enum TreemapDrawing {
     }
 
     struct Style: Equatable {
+        var colorsByKind = false
         var collected: Set<String> = []
     }
 
@@ -22,7 +23,7 @@ enum TreemapDrawing {
     ) {
         for tile in layout.tiles where tile.isVisible {
             let path = path(for: tile)
-            let fill = color(for: tile, dark: dark)
+            let fill = color(for: tile, dark: dark, byKind: style.colorsByKind)
             context.addPath(path)
             context.setFillColor(fill)
             context.fillPath()
@@ -70,23 +71,37 @@ enum TreemapDrawing {
         context.strokePath()
     }
 
-    private static func color(for tile: TreemapLayout.Tile, dark: Bool) -> CGColor {
+    static func legendColor(for category: FileCategory, dark: Bool) -> CGColor {
+        shade(category.color, mix: 0.32, dark: dark)
+    }
+
+    private static func shade(_ rgb: UInt32, mix: CGFloat, dark: Bool) -> CGColor {
+        func channel(_ shift: Int) -> Double {
+            let value = CGFloat((rgb >> shift) & 0xFF) / 255
+            return dark ? value * (1 - mix) * 0.78 + 0.025 : value * (1 - mix) + mix
+        }
+        let fill = ChartPalette.RGB(red: channel(16), green: channel(8), blue: channel(0))
+        let scale = dark ? min(1, sqrt(0.15 / fill.relativeLuminance)) : 1
+        return CGColor(red: fill.red * scale, green: fill.green * scale, blue: fill.blue * scale, alpha: 1)
+    }
+
+    private static func color(for tile: TreemapLayout.Tile, dark: Bool, byKind: Bool) -> CGColor {
         switch tile.id {
         case .freeSpace:
             return CGColor(gray: dark ? 0.19 : 0.91, alpha: 1)
         case .remainder:
             return CGColor(gray: dark ? 0.30 : 0.82, alpha: 1)
         case .entry:
-            let rgb = colors[tile.branch % colors.count]
             let tone = CGFloat((tile.variant * 3 + tile.depth) % 5) * 0.052
-            let mix = tile.expanded ? 0.16 + CGFloat(tile.depth - 1) * 0.09 : 0.32 + tone
-            func channel(_ shift: Int) -> Double {
-                let value = CGFloat((rgb >> shift) & 0xFF) / 255
-                return dark ? value * (1 - mix) * 0.78 + 0.025 : value * (1 - mix) + mix
+            if byKind {
+                if tile.expanded {
+                    let step = CGFloat(min(tile.depth, 5) - 1) * 0.022
+                    return CGColor(gray: dark ? 0.17 + step : 0.88 - step, alpha: 1)
+                }
+                return shade(tile.category.color, mix: 0.3 + tone * 0.6, dark: dark)
             }
-            let fill = ChartPalette.RGB(red: channel(16), green: channel(8), blue: channel(0))
-            let scale = dark ? min(1, sqrt(0.15 / fill.relativeLuminance)) : 1
-            return CGColor(red: fill.red * scale, green: fill.green * scale, blue: fill.blue * scale, alpha: 1)
+            let mix = tile.expanded ? 0.16 + CGFloat(tile.depth - 1) * 0.09 : 0.32 + tone
+            return shade(colors[tile.branch % colors.count], mix: mix, dark: dark)
         }
     }
 
