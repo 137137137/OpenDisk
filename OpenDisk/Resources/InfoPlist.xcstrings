@@ -1,6 +1,18 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OpenDisk"
+          }
+        }
+      }
+    },
     "NSAppleMusicUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -220,12 +232,6 @@
             "value" : "OpenDisk đo dung lượng ổ đĩa mà mỗi thư mục trên máy Mac sử dụng. Quyền truy cập thư viện nhạc cho phép OpenDisk đưa thư viện này vào bảng phân tích dung lượng – ví dụ: cho thấy thư viện Nhạc chiếm 15 GB để bạn quyết định cần dọn dẹp gì. OpenDisk chỉ đọc tên và kích thước tệp; ứng dụng không bao giờ phát, tải lên hay sửa đổi nhạc của bạn."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的音樂資料庫後，OpenDisk 可將其納入儲存空間明細，例如顯示你的音樂資料庫佔用了 15 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會播放、上傳或修改你的音樂。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -236,6 +242,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenDisk 會測量 Mac 上每個檔案夾使用的磁碟空間。取用你的音樂資料庫後，OpenDisk 可將其納入儲存空間明細，例如顯示你的音樂資料庫佔用了 15 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會播放、上傳或修改你的音樂。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的音樂資料庫後，OpenDisk 可將其納入儲存空間明細，例如顯示你的音樂資料庫佔用了 15 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會播放、上傳或修改你的音樂。"
           }
         }
       }
@@ -459,12 +471,6 @@
             "value" : "OpenDisk đo dung lượng ổ đĩa mà mỗi thư mục trên máy Mac sử dụng. Quyền truy cập thư mục Màn hình nền cho phép OpenDisk đưa thư mục này vào bảng phân tích dung lượng – ví dụ: cho thấy Màn hình nền chiếm 3 GB để bạn quyết định cần dọn dẹp gì. OpenDisk chỉ đọc tên và kích thước tệp; ứng dụng không bao giờ tải lên hay sửa đổi tệp của bạn."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的「桌面」資料夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的桌面佔用了 3 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -475,6 +481,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenDisk 會測量 Mac 上每個檔案夾使用的磁碟空間。取用你的「桌面」檔案夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的桌面佔用了 3 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的「桌面」資料夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的桌面佔用了 3 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
           }
         }
       }
@@ -698,12 +710,6 @@
             "value" : "OpenDisk đo dung lượng ổ đĩa mà mỗi thư mục trên máy Mac sử dụng. Quyền truy cập thư mục Tài liệu cho phép OpenDisk đưa thư mục này vào bảng phân tích dung lượng – ví dụ: cho thấy thư mục Tài liệu chiếm 10 GB để bạn quyết định cần dọn dẹp gì. OpenDisk chỉ đọc tên và kích thước tệp; ứng dụng không bao giờ tải lên hay sửa đổi tệp của bạn."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的「文件」資料夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「文件」資料夾佔用了 10 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -714,6 +720,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenDisk 會測量 Mac 上每個檔案夾使用的磁碟空間。取用你的「文件」檔案夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「文件」檔案夾佔用了 10 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的「文件」資料夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「文件」資料夾佔用了 10 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
           }
         }
       }
@@ -937,12 +949,6 @@
             "value" : "OpenDisk đo dung lượng ổ đĩa mà mỗi thư mục trên máy Mac sử dụng. Quyền truy cập thư mục Tải về cho phép OpenDisk đưa thư mục này vào bảng phân tích dung lượng – ví dụ: cho thấy thư mục Tải về chiếm 8 GB để bạn quyết định cần dọn dẹp gì. OpenDisk chỉ đọc tên và kích thước tệp; ứng dụng không bao giờ tải lên hay sửa đổi tệp của bạn."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的「下載項目」資料夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「下載項目」資料夾佔用了 8 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -953,6 +959,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenDisk 會測量 Mac 上每個檔案夾使用的磁碟空間。取用你的「下載項目」檔案夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「下載項目」檔案夾佔用了 8 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的「下載項目」資料夾後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「下載項目」資料夾佔用了 8 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
+          }
+        }
+      }
+    },
+    "NSHumanReadableCopyright" : {
+      "comment" : "Copyright (human-readable)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : ""
           }
         }
       }
@@ -1176,12 +1200,6 @@
             "value" : "OpenDisk đo dung lượng ổ đĩa mà mỗi thư mục sử dụng. Quyền truy cập ổ đĩa mạng cho phép OpenDisk quét các ổ đĩa bạn kết nối qua mạng – ví dụ: cho thấy một thư mục chia sẻ trên NAS chứa 500 GB bản sao lưu. OpenDisk chỉ đọc tên và kích thước tệp; ứng dụng không bao giờ tải lên hay sửa đổi tệp của bạn."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenDisk 會測量每個資料夾使用的磁碟空間。取用網絡宗卷後，OpenDisk 可以掃描你經網絡連接的磁碟，例如顯示某個 NAS 分享中存有 500 GB 的備份。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1192,6 +1210,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenDisk 會測量每個檔案夾使用的磁碟空間。取用網路卷宗後，OpenDisk 可以掃描你透過網路連接的磁碟，例如顯示某個 NAS 分享中存有 500 GB 的備份。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 會測量每個資料夾使用的磁碟空間。取用網絡宗卷後，OpenDisk 可以掃描你經網絡連接的磁碟，例如顯示某個 NAS 分享中存有 500 GB 的備份。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
           }
         }
       }
@@ -1415,12 +1439,6 @@
             "value" : "OpenDisk đo dung lượng ổ đĩa mà mỗi thư mục trên máy Mac sử dụng. Quyền truy cập thư viện ảnh cho phép OpenDisk đưa thư viện này vào bảng phân tích dung lượng – ví dụ: cho thấy thư viện Ảnh chiếm 20 GB để bạn quyết định cần dọn dẹp gì. OpenDisk chỉ đọc tên và kích thước tệp; ứng dụng không bao giờ xem, tải lên hay sửa đổi ảnh của bạn."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的照片圖庫後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「照片」圖庫佔用了 20 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會查看、上傳或修改你的照片。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1431,6 +1449,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenDisk 會測量 Mac 上每個檔案夾使用的磁碟空間。取用你的照片圖庫後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「照片」圖庫佔用了 20 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會查看、上傳或修改你的照片。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 會測量 Mac 上每個資料夾使用的磁碟空間。取用你的照片圖庫後，OpenDisk 可將其納入儲存空間明細，例如顯示你的「照片」圖庫佔用了 20 GB，方便你決定要清理哪些項目。OpenDisk 只會讀取檔案名稱和大小，絕不會查看、上傳或修改你的照片。"
           }
         }
       }
@@ -1654,12 +1678,6 @@
             "value" : "OpenDisk đo dung lượng ổ đĩa mà mỗi thư mục sử dụng. Quyền truy cập ổ đĩa di động cho phép OpenDisk quét các ổ đĩa ngoài và ổ USB bạn cắm vào – ví dụ: cho thấy một ổ đĩa ngoài chứa 200 GB dự án cũ. OpenDisk chỉ đọc tên và kích thước tệp; ứng dụng không bao giờ tải lên hay sửa đổi tệp của bạn."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenDisk 會測量每個資料夾使用的磁碟空間。取用可移除宗卷後，OpenDisk 可以掃描你接上的外接磁碟和 USB 磁碟，例如顯示某個外接磁碟中存有 200 GB 的舊專案。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1671,8 +1689,17 @@
             "state" : "translated",
             "value" : "OpenDisk 會測量每個檔案夾使用的磁碟空間。取用可移除式卷宗後，OpenDisk 可以掃描你接上的外接磁碟和 USB 磁碟，例如顯示某個外接磁碟中存有 200 GB 的舊專案。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
           }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDisk 會測量每個資料夾使用的磁碟空間。取用可移除宗卷後，OpenDisk 可以掃描你接上的外接磁碟和 USB 磁碟，例如顯示某個外接磁碟中存有 200 GB 的舊專案。OpenDisk 只會讀取檔案名稱和大小，絕不會上傳或修改你的檔案。"
+          }
         }
       }
+    },
+    "OpenDisk Collected File" : {
+
     }
   },
   "version" : "1.0"
