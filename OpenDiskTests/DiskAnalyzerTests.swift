@@ -149,9 +149,9 @@ struct DiskAnalyzerTests {
         await analyzer.scanDirectory("/Volumes/Test")
 
         #expect(analyzer.isScanning == false)
-        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents"])
+        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents", "Duplicates"])
         #expect(analyzer.rootItems.first?.size == 2_000_000)
-        #expect(analyzer.rootItems.last?.itemCount == 1)
+        #expect(analyzer.rootItems[1].itemCount == 1)
     }
 
     @Test("navigates into a directory and back from the completed tree")
@@ -166,7 +166,7 @@ struct DiskAnalyzerTests {
         #expect(analyzer.rootItems.first?.path == "/Volumes/Test/Documents/report.pdf")
 
         analyzer.navigateToPath("/Volumes/Test")
-        #expect(analyzer.rootItems.count == 2)
+        #expect(analyzer.rootItems.count == 3)
     }
 
     @Test("opening a folder lists every item in it, not only the largest")
@@ -445,7 +445,7 @@ struct DiskAnalyzerTests {
 
         #expect(analyzer.unavailability == nil)
         #expect(scanner.scanCount == 1)
-        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents"])
+        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents", "Duplicates"])
     }
 
     @Test("a location that stops answering clears the old results on rescan")
@@ -625,7 +625,7 @@ struct DiskAnalyzerTests {
         await waitUntil { !analyzer.isPreparingDirectory && analyzer.chartRoot?.path == root }
         #expect(navigated)
         #expect(analyzer.currentPath == root)
-        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents"])
+        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents", "Duplicates"])
         #expect(analyzer.completionVersion == 1)
     }
 
@@ -647,7 +647,7 @@ struct DiskAnalyzerTests {
         #expect(analyzer.navigateToPath(root))
         await waitUntil { !analyzer.isPreparingDirectory && analyzer.chartRoot?.path == root }
         #expect(analyzer.currentPath == root)
-        #expect(analyzer.rootItems.map(\.name) == ["Large"])
+        #expect(analyzer.rootItems.map(\.name) == ["Large", "Duplicates"])
 
         #expect(analyzer.navigateToPath(root + "/Large"))
         await waitUntil { !analyzer.isPreparingDirectory }
@@ -675,7 +675,7 @@ struct DiskAnalyzerTests {
         await waitUntil { analyzer.scan.state == .completed }
         #expect(pending.isCancelled)
         #expect(analyzer.completionVersion == 1)
-        #expect(analyzer.rootItems.map(\.name) == ["visible.bin"])
+        #expect(analyzer.rootItems.map(\.name) == ["visible.bin", "Duplicates"])
     }
     #endif
 

@@ -40,7 +40,7 @@ struct AnalysisSelection: Equatable {
 
     func focused(in listing: AnalysisListing) -> FolderItem? {
         if let anchor, let index = listing.indices[anchor],
-           paths.contains(anchor) || listing.items[index].location == .purgeableSpace {
+           paths.contains(anchor) || [.purgeableSpace, .duplicateFiles].contains(listing.items[index].location) {
             return listing.items[index]
         }
         return paths.compactMap { listing.indices[$0] }.min().map { listing.items[$0] }

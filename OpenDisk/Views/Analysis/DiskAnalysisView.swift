@@ -96,10 +96,9 @@ struct DiskAnalysisView: View {
                 .controlGroupStyle(.navigation)
             }
             ToolbarItem(placement: .primaryAction) {
-                Button(
-                    "Duplicates",
-                    systemImage: showsDuplicates ? "square.fill.on.square.fill" : "square.on.square",
-                    action: toggleDuplicates
+                Toggle(
+                    "Duplicates", systemImage: "square.on.square.dashed",
+                    isOn: Binding(get: { showsDuplicates }, set: { _ in toggleDuplicates() })
                 )
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(!showsDuplicates && !analyzer.canFindDuplicates)

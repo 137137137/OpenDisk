@@ -7,12 +7,14 @@ import Foundation
 enum StorageLocation: Hashable, Codable, Sendable {
     case file(String)
     case purgeableSpace
+    case duplicateFiles
     case freeSpace
     case invalid(String)
 
     init(id: String) {
         switch id {
         case Self.purgeableSpace.id: self = .purgeableSpace
+        case Self.duplicateFiles.id: self = .duplicateFiles
         case Self.freeSpace.id: self = .freeSpace
         default: self = id.hasPrefix("/") ? .file(id) : .invalid(id)
         }
@@ -22,6 +24,7 @@ enum StorageLocation: Hashable, Codable, Sendable {
         switch self {
         case .file(let path), .invalid(let path): path
         case .purgeableSpace: "opendisk:purgeable"
+        case .duplicateFiles: "opendisk:duplicates"
         case .freeSpace: "opendisk:free"
         }
     }
@@ -35,6 +38,7 @@ enum StorageLocation: Hashable, Codable, Sendable {
         switch self {
         case .file(let path): (path as NSString).lastPathComponent
         case .purgeableSpace: String(localized: "Purgeable Space")
+        case .duplicateFiles: String(localized: "Duplicates")
         case .freeSpace: String(localized: "Free Space")
         case .invalid: ""
         }

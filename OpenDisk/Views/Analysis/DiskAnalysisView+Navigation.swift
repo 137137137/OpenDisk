@@ -38,6 +38,10 @@ extension DiskAnalysisView {
     }
 
     func navigateToPath(_ path: String) {
+        if StorageLocation(id: path) == .duplicateFiles {
+            if !showsDuplicates { toggleDuplicates() }
+            return
+        }
         guard path != currentPath else { return }
         let origin = currentPath
         guard showContents(of: path) else { return }

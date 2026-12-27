@@ -267,7 +267,10 @@ struct FolderRowView: View {
 
     @ViewBuilder
     private var icon: some View {
-        if isSynthetic {
+        if item.location == .duplicateFiles {
+            Image(systemName: "square.on.square.dashed")
+                .foregroundStyle(isEmphasized ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tint))
+        } else if isSynthetic {
             if item.isDirectory {
                 Image(nsImage: FileIcon.folder)
                     .resizable()

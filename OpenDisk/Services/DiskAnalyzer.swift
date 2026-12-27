@@ -176,7 +176,7 @@ final class DiskAnalyzer {
             currentLocation = location
             display(snapshot, node: node)
             prioritize(path)
-        case .freeSpace, .invalid:
+        case .duplicateFiles, .freeSpace, .invalid:
             return false
         }
         return true

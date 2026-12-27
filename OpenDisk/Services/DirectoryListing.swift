@@ -36,6 +36,14 @@ struct DirectoryListing: Sendable {
             )
             items.insert(row, at: items.firstIndex { $0.size <= bytes } ?? items.endIndex)
         }
+        if node == FileTree.rootID, !partial, !items.isEmpty {
+            let row = FolderItem(
+                name: StorageLocation.duplicateFiles.displayName, path: StorageLocation.duplicateFiles.id,
+                size: 0, isDirectory: true, itemCount: 0, sizeIsKnown: false
+            )
+            let purgeable = items.firstIndex { $0.location == .purgeableSpace }
+            items.insert(row, at: purgeable.map { $0 + 1 } ?? items.endIndex)
+        }
         return DirectoryListing(items: items, caches: caches, total: tree.size(of: node))
     }
 
