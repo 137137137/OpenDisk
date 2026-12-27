@@ -2,6 +2,11 @@ import Foundation
 import Observation
 import OSLog
 
+/// Owns the snapshot and presentation state for one analysis view.
+///
+/// ``ScanSession`` controls the scan lifecycle. The analyzer turns each snapshot into
+/// a directory listing and chart, which can finish independently. During a rescan of
+/// the same root, the previous snapshot can remain visible.
 @MainActor
 @Observable
 final class DiskAnalyzer {
@@ -14,7 +19,11 @@ final class DiskAnalyzer {
     private(set) var rootItems: [FolderItem] = []
     private(set) var chartRoot: ChartItem?
     private(set) var displayedTotalBytes: Int64 = 0
+    /// Changes whenever the displayed listing is published or cleared, including for partial results.
     private(set) var displayVersion = 0
+    /// Advances when the listing for a completed scan is published.
+    ///
+    /// Use this for once-per-scan actions. Chart rendering and search indexing may still be pending.
     private(set) var completionVersion = 0
     private(set) var isPreparingDirectory = false
     private(set) var cacheEntries: [CollectedFile] = []
@@ -42,6 +51,10 @@ final class DiskAnalyzer {
     var unreadableDirectories: Int { snapshot?.unreadableDirectories ?? 0 }
     var scanDuration: TimeInterval { scan.duration }
 
+    /// Supersedes the current scan and starts preparing access to the requested root.
+    ///
+    /// - Returns: The scan task. Await `scanDirectory(_:)` instead when the caller also
+    ///   needs to wait for pending directory preparation.
     @discardableResult
     func startScan(
         _ path: String, prepare: @escaping @MainActor () async -> Bool = { true }
@@ -318,7 +331,7 @@ final class DiskAnalyzer {
         duplicates.start(tree: snapshot.tree, node: node, path: path)
     }
 
-    func updateSearch(query: String, scope: SearchScope) {
-        search.update(query: query, scope: scope, snapshot: snapshot, partial: resultIsPartial)
+    func updateSearch(query: String, scope: SearchScope, excluding paths: Set<String> = []) {
+        search.update(query: query, scope: scope, excluding: paths, snapshot: snapshot, partial: resultIsPartial)
     }
 }

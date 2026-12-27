@@ -2,6 +2,9 @@ import Foundation
 import Observation
 import OSLog
 
+/// Keeps the active query and its exclusions across partial and final index builds.
+///
+/// A replacement search cancels the prior task before it can publish its results.
 @MainActor
 @Observable
 final class SearchSession {
@@ -13,6 +16,7 @@ final class SearchSession {
     private(set) var version = 0
     private var query = ""
     private var scope: SearchScope = .all
+    private var excludedPaths: Set<String> = []
     @ObservationIgnored private var index: SearchIndex?
     @ObservationIgnored private var indexIsPartial = false
     @ObservationIgnored private var buildTask: Task<Void, Never>?
@@ -36,11 +40,12 @@ final class SearchSession {
         version &+= 1
     }
 
-    func update(query: String, scope: SearchScope, snapshot: ScanResult?, partial: Bool) {
+    func update(query: String, scope: SearchScope, excluding paths: Set<String>, snapshot: ScanResult?, partial: Bool) {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if query != self.query || scope != self.scope || query.isEmpty { clearResults() }
         self.query = query
         self.scope = scope
+        excludedPaths = query.isEmpty ? [] : paths
         guard !query.isEmpty else { return }
         if index != nil {
             run()
@@ -82,8 +87,8 @@ final class SearchSession {
         searchTask?.cancel()
         guard !query.isEmpty, let index else { return }
         state = .searching
-        searchTask = Task { [weak self, query, scope, indexIsPartial] in
-            let results = await index.search(query: query, scope: scope)
+        searchTask = Task { [weak self, query, scope, excludedPaths, indexIsPartial] in
+            let results = await index.search(query: query, scope: scope, excluding: excludedPaths)
             guard let self, !Task.isCancelled else { return }
             self.results = results
             self.resultsArePartial = indexIsPartial

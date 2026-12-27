@@ -331,6 +331,35 @@ struct DiskAnalyzerTests {
         #expect(analyzer.search.results.totalMatches == 0)
     }
 
+    @Test("collecting all visible matches reveals the next result and undo restores the original ranking")
+    func searchBeyondCutoff() async throws {
+        let root = "/Volumes/Test"
+        var tree = FileTree(rootName: root)
+        for n in 1...501 {
+            let parent = tree.addNode(name: "set-\(n)", parent: 0, size: 0, isDirectory: true)
+            tree.addNode(name: "photo.jpg", parent: parent, size: Int64(n) * 4096, isDirectory: false)
+        }
+        tree.rollUpDirectorySizes()
+        let scanner = FakeScanner(result: ScanResult(rootPath: root, tree: tree))
+        let analyzer = DiskAnalyzer(rootPath: root, scanner: scanner, skeleton: { _ in nil })
+        await analyzer.scanDirectory(root)
+        analyzer.updateSearch(query: "photo", scope: .files)
+        await waitUntil { analyzer.search.state == .completed }
+        let original = analyzer.search.results
+        try #require(original.items.count == 500)
+        #expect(original.totalMatches == 501)
+
+        analyzer.updateSearch(query: "photo", scope: .files, excluding: Set(original.items.map(\.path)))
+        await waitUntil { analyzer.search.state == .completed }
+        #expect(analyzer.search.results.totalMatches == 1)
+        #expect(analyzer.search.results.items.map(\.path) == [root + "/set-1/photo.jpg"])
+
+        analyzer.updateSearch(query: "photo", scope: .files)
+        await waitUntil { analyzer.search.state == .completed }
+        #expect(analyzer.search.results.items == original.items)
+        #expect(analyzer.search.results.totalMatches == 501)
+    }
+
     @Test("mid-scan search answers from the partial tree, then refines")
     func searchDuringScanUsesPartialThenFinal() async {
         var partial = FileTree(rootName: "/Volumes/Test")

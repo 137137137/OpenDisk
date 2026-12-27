@@ -7,6 +7,10 @@ enum SearchScope: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 }
 
+/// Searches folded filenames in a single tree snapshot.
+///
+/// Each partition keeps a bounded heap. Both admission and merging use descending size,
+/// then ascending filename and full path so equal-size matches survive the cutoff consistently.
 struct SearchIndex: Sendable {
     static let resultLimit = 500
 
@@ -132,7 +136,24 @@ struct SearchIndex: Sendable {
         let matched: Int
     }
 
-    func search(query: String, scope: SearchScope) async -> Results {
+    private struct Exclusions: Sendable {
+        let paths: Set<String>
+        let names: Set<String>
+
+        init(_ paths: Set<String>) {
+            self.paths = paths
+            names = Set(paths.map { ($0 as NSString).lastPathComponent })
+        }
+
+        func contains(_ id: FileTree.NodeID, in tree: FileTree) -> Bool {
+            !names.isEmpty && names.contains(tree.name(of: id)) && paths.contains(tree.path(of: id))
+        }
+    }
+
+    /// Counts uncollected matches and returns the largest 500.
+    ///
+    /// Exact path exclusions apply before ranking so collected entries never consume result slots.
+    func search(query: String, scope: SearchScope, excluding paths: Set<String> = []) async -> Results {
         guard !Task.isCancelled, !query.utf8.contains(0) else { return .empty }
         var tokens = Self.fold(query)
             .split(whereSeparator: \.isWhitespace)
@@ -142,6 +163,7 @@ struct SearchIndex: Sendable {
         let primary = tokens[0]
         let secondary = Array(tokens.dropFirst())
 
+        let exclusions = Exclusions(paths)
         let count = tree.nodeCount
         let chunkSize = 262_144
         let chunkCount = (count + chunkSize - 1) / chunkSize
@@ -150,7 +172,7 @@ struct SearchIndex: Sendable {
             for chunk in 0..<chunkCount {
                 let names = (chunk * chunkSize)..<min(count, (chunk + 1) * chunkSize)
                 group.addTask {
-                    sweep(names: names, primary: primary, secondary: secondary, scope: scope)
+                    sweep(names: names, primary: primary, secondary: secondary, scope: scope, exclusions: exclusions)
                 }
             }
             var heap = SearchHeap(tree: tree, capacity: Self.resultLimit)
@@ -180,7 +202,7 @@ struct SearchIndex: Sendable {
     }
 
     private func sweep(
-        names: Range<Int>, primary: [UInt8], secondary: [[UInt8]], scope: SearchScope
+        names: Range<Int>, primary: [UInt8], secondary: [[UInt8]], scope: SearchScope, exclusions: Exclusions
     ) -> ChunkResult? {
         var heap = SearchHeap(tree: tree, capacity: Self.resultLimit)
         var matched = 0
@@ -238,8 +260,10 @@ struct SearchIndex: Sendable {
                                 }
                                 if !matchesAll { continue }
                             }
+                            let id = FileTree.NodeID(index)
+                            if exclusions.contains(id, in: tree) { continue }
                             matched += 1
-                            heap.offer(size: size[index], id: FileTree.NodeID(index))
+                            heap.offer(size: size[index], id: id)
                         }
                             }
                         }

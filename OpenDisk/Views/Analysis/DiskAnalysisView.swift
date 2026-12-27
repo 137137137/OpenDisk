@@ -65,7 +65,7 @@ struct DiskAnalysisView: View {
                 .frame(minWidth: 340, idealWidth: 600, maxWidth: .infinity, maxHeight: .infinity)
             if showInspector {
                 AnalysisInspector(
-                    rootPath: rootPath, analyzer: analyzer, collector: collector, navigate: navigateLeavingSearch,
+                    rootPath: rootPath, rootName: rootName, analyzer: analyzer, collector: collector, navigate: navigateLeavingSearch,
                     goBack: {
                         exitSearch()
                         goBack()
@@ -155,8 +155,11 @@ struct DiskAnalysisView: View {
         }
         .onChange(of: searchText) {
             if isSearchActive { exitDuplicates() }
-            analyzer.updateSearch(query: searchText, scope: .all)
+            analyzer.updateSearch(query: searchText, scope: .all, excluding: collector.pathSet)
             selection.reset()
+        }
+        .onChange(of: collector.pathSet) { _, paths in
+            if isSearchActive { analyzer.updateSearch(query: searchText, scope: .all, excluding: paths) }
         }
         .onChange(of: navigationRequest) { _, request in
             guard let request else { return }
