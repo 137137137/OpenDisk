@@ -4,7 +4,13 @@ target=14.0
 architectures=(arm64 x86_64)
 derived="$PWD/build/ci"
 
-for scheme in OpenDisk 'OpenDisk MAS'; do
+if (( $# )); then
+    schemes=("$@")
+else
+    schemes=(OpenDisk 'OpenDisk MAS')
+fi
+
+for scheme in "${schemes[@]}"; do
     echo "Building $scheme for macOS $target"
     xcodebuild -quiet -project OpenDisk.xcodeproj -scheme "$scheme" \
         -configuration Release -destination "platform=macOS,arch=$(uname -m)" \

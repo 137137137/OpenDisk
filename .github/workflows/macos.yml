@@ -15,9 +15,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build both apps for macOS 14
+    name: Build ${{ matrix.scheme }} for macOS 14
     runs-on: xcode-27
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [OpenDisk, OpenDisk MAS]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -26,21 +30,33 @@ jobs:
         run: |
           sw_vers
           xcodebuild -version
-      - name: Build and verify both Release apps
-        run: bash .github/ci/build-macos.sh
-      - name: Run unit tests
-        run: swift test --no-parallel
+      - name: Build and verify the Release app
+        env:
+          SCHEME: ${{ matrix.scheme }}
+        run: bash .github/ci/build-macos.sh "$SCHEME"
 
-  test-oldest:
-    name: Run unit tests on macOS 15
-    runs-on: macos-15
+  test:
+    name: Run unit tests on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS 27
+            runner: xcode-27
+          - name: macOS 15
+            runner: macos-15
+            developer_dir: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Select Xcode 26.3
-        run: echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Select Xcode
+        if: matrix.developer_dir
+        env:
+          DEVELOPER_DIR_OVERRIDE: ${{ matrix.developer_dir }}
+        run: echo "DEVELOPER_DIR=$DEVELOPER_DIR_OVERRIDE" >> "$GITHUB_ENV"
       - name: Report toolchain
         run: |
           sw_vers
@@ -78,7 +94,7 @@ jobs:
 
   compatibility:
     name: macOS compatibility
-    needs: [build, test-oldest, ui]
+    needs: [build, test, ui]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -86,6 +102,6 @@ jobs:
       - name: Require every job to succeed
         env:
           BUILD: ${{ needs.build.result }}
-          TEST: ${{ needs.test-oldest.result }}
+          TEST: ${{ needs.test.result }}
           UI: ${{ needs.ui.result }}
         run: test "$BUILD" = success && test "$TEST" = success && test "$UI" = success
