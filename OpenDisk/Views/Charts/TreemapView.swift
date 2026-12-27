@@ -3,6 +3,7 @@ import SwiftUI
 struct TreemapView: View {
     let root: ChartItem
     let volumeName: String?
+    var parentName: String?
     let freeBytes: Int64?
     let onSelectDirectory: (String) -> Void
     let goBack: () -> Void
@@ -28,16 +29,24 @@ struct TreemapView: View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
                 if volumeName == nil {
-                    Button("Go up one level", systemImage: "chevron.up", action: goBack)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("Go up one level")
-                        .accessibilityIdentifier("treemap.up")
+                    Button(action: goBack) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "chevron.up")
+                            if let parentName {
+                                Text(verbatim: parentName)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Go up one level")
+                    .accessibilityLabel("Go up one level")
+                    .accessibilityIdentifier("treemap.up")
                 }
-                Text(verbatim: volumeName ?? root.name)
-                    .fontWeight(.semibold)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                TreemapTitle(name: volumeName ?? root.name, hasParent: volumeName == nil && parentName != nil)
+                    .layoutPriority(1)
                 Spacer(minLength: 0)
                 Text(ByteFormatter.formatFileSize(root.size))
                     .foregroundStyle(.secondary)
@@ -56,7 +65,7 @@ struct TreemapView: View {
                         ? TreemapLayout(root: root, in: size, freeBytes: freeBytes, previous: layout)
                         : frame(at: tick.date)
                     TreemapSurface(
-                        layout: visible, revision: revision, colorsByKind: coloring == .kind,
+                        layout: visible, revision: revision, colorsByKind: coloring == .kind, rootPath: root.path,
                         onSelectDirectory: onSelectDirectory
                     )
                 }
@@ -121,6 +130,41 @@ struct TreemapView: View {
     }
 }
 
+private struct TreemapTitle: View {
+    let name: String
+    let hasParent: Bool
+
+    @Environment(ChartHover.self) private var hover: ChartHover?
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        let trail = hover?.chartTrail ?? []
+        Text(title(trail))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .accessibilityIdentifier("treemap.title")
+    }
+
+    private func title(_ trail: [String]) -> AttributedString {
+        let mark = direction == .rightToLeft ? "\u{2039} " : "\u{203A} "
+        func separator(_ text: String) -> AttributedString {
+            var separator = AttributedString(text)
+            separator.foregroundColor = Color.secondary.opacity(0.6)
+            return separator
+        }
+        var current = AttributedString(name)
+        current.font = .body.weight(.semibold)
+        var result = hasParent ? separator(mark) : AttributedString()
+        result += current
+        for (index, part) in trail.enumerated() {
+            var piece = AttributedString(part)
+            if index < trail.count - 1 { piece.foregroundColor = .secondary }
+            result += separator(" " + mark) + piece
+        }
+        return result
+    }
+}
+
 private struct LegendFlow: Layout {
     let spacing: CGFloat
     let lineSpacing: CGFloat
@@ -162,6 +206,7 @@ private struct TreemapSurface: View {
     let layout: TreemapLayout
     let revision: Int
     let colorsByKind: Bool
+    let rootPath: String
     let onSelectDirectory: (String) -> Void
 
     @Environment(ChartHover.self) private var hover: ChartHover?
@@ -220,11 +265,14 @@ private struct TreemapSurface: View {
                 var path: String?
                 if let top, top.kind != .synthetic, case .entry(let entry) = top.id { path = entry }
                 if hover?.chartPath != path { hover?.chartPath = path }
+                let trail = layout.tile(at: point).map(trail)
+                if hover?.chartTrail != trail { hover?.chartTrail = trail }
             case .ended:
                 pointer = nil
-                if hover?.chartPath != nil { hover?.chartPath = nil }
+                clearHover()
             }
         }
+        .onDisappear(perform: clearHover)
         .simultaneousGesture(SpatialTapGesture().onEnded { value in
             guard let tile = layout.tile(at: value.location), let file = tile.file, file.isDirectory else { return }
             onSelectDirectory(tile.destination ?? file.path)
@@ -250,6 +298,27 @@ private struct TreemapSurface: View {
                         if let file = tile.file, file.isDirectory { onSelectDirectory(file.path) }
                     }
             }
+        }
+    }
+
+    private func clearHover() {
+        if hover?.chartPath != nil { hover?.chartPath = nil }
+        if hover?.chartTrail != nil { hover?.chartTrail = nil }
+    }
+
+    private func trail(to tile: TreemapLayout.Tile) -> [String] {
+        func parts(_ path: String) -> [String] {
+            guard path.hasPrefix(rootPath) else { return [] }
+            return path.dropFirst(rootPath.count).split(separator: "/").map(String.init)
+        }
+        switch tile.id {
+        case .entry(let path):
+            guard tile.kind != .synthetic else { return [tile.name] }
+            return parts(tile.destination ?? path)
+        case .remainder(let parent):
+            return parts(parent) + [tile.name]
+        case .freeSpace:
+            return [tile.name]
         }
     }
 }

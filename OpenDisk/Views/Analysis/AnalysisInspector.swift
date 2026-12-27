@@ -24,6 +24,14 @@ struct AnalysisInspector: View {
     @State private var isVolumeRoot = false
     @State private var isCollectorTargeted = false
 
+    private func parentName(of path: String) -> String? {
+        guard path != rootPath else { return nil }
+        let parent = (path as NSString).deletingLastPathComponent
+        if parent == rootPath { return rootName }
+        let name = (parent as NSString).lastPathComponent
+        return name.isEmpty || name == "/" ? nil : name
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Group {
@@ -40,6 +48,7 @@ struct AnalysisInspector: View {
                         TreemapView(
                             root: chartRoot,
                             volumeName: chartRoot.path == rootPath ? rootName : nil,
+                            parentName: parentName(of: chartRoot.path),
                             freeBytes: chartFreeBytes,
                             onSelectDirectory: navigate,
                             goBack: goBack
