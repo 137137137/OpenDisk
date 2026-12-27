@@ -211,7 +211,7 @@ enum RelatedFiles {
         return NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID).contains { url in
             let path = url.standardizedFileURL.path
             return path != own
-                && !path.hasPrefix(own + "/")
+                && !path.isInside(own)
                 && !path.contains("/.Trash/")
                 && FileManager.default.fileExists(atPath: path)
         }

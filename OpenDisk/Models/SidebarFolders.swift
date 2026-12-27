@@ -12,7 +12,7 @@ struct SidebarFolders: Sendable {
     static func path(_ path: String, isInside root: String) -> Bool {
         guard path != root else { return true }
         if root == "/" { return path.hasPrefix("/") && !path.hasPrefix("/Volumes/") }
-        return path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
+        return path.isInside(root)
     }
 }
 

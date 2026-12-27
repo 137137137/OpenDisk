@@ -4,7 +4,6 @@ import Foundation
 struct ScanExclusions: Sendable, Equatable {
     static let none = ScanExclusions(patterns: [])
 
-    private static let dataVolumeMountPoint = "/System/Volumes/Data"
 
     let patterns: [String]
     private let names: Set<String>
@@ -41,9 +40,9 @@ struct ScanExclusions: Sendable, Equatable {
         if value == "~" || value.hasPrefix("~/") {
             value = home + value.dropFirst()
         }
-        while value.count > 1, value.hasSuffix("/") { value.removeLast() }
-        if value.hasPrefix(dataVolumeMountPoint + "/") {
-            value = String(value.dropFirst(dataVolumeMountPoint.count))
+        value = value.withoutTrailingSlashes
+        if value.isInside(DataVolume.mountPoint) {
+            value = DataVolume.removingMountPoint(from: value)
         }
         guard value != "/", value.contains(where: { !"*?/".contains($0) }) else { return nil }
         return value
@@ -77,13 +76,7 @@ struct ScanExclusions: Sendable, Equatable {
                 names: names, nameGlobs: nameGlobs, pinnedNames: [], pathGlobs: [], pathPrefix: ""
             )
         }
-        var directory = directoryPath
-        if directory == Self.dataVolumeMountPoint {
-            directory = "/"
-        } else if directory.hasPrefix(Self.dataVolumeMountPoint + "/") {
-            directory = String(directory.dropFirst(Self.dataVolumeMountPoint.count))
-        }
-        while directory.count > 1, directory.hasSuffix("/") { directory.removeLast() }
+        let directory = DataVolume.removingMountPoint(from: directoryPath).withoutTrailingSlashes
         return DirectoryMatcher(
             names: names, nameGlobs: nameGlobs,
             pinnedNames: namesByParentDirectory[directory] ?? [],

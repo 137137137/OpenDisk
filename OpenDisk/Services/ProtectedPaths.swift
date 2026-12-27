@@ -42,10 +42,10 @@ enum ProtectedPaths {
         default: break
         }
 
-        for root in systemRoots where root.hasPrefix(p + "/") {
+        for root in systemRoots where root.isInside(p) {
             return .containsSystemFiles
         }
-        if home.hasPrefix(p + "/") { return .containsHomeFolder }
+        if home.isInside(p) { return .containsHomeFolder }
 
         return nil
     }
@@ -68,12 +68,10 @@ enum ProtectedPaths {
     static func isProtected(_ path: String) -> Bool { reason(for: path) != nil }
 
     private static func normalized(_ path: String) -> String {
-        var p = (path as NSString).standardizingPath.lowercased()
-        let dataVolume = "/system/volumes/data"
-        if p.hasPrefix(dataVolume + "/") {
-            p = String(p.dropFirst(dataVolume.count))
-        }
-        while p.count > 1 && p.hasSuffix("/") { p.removeLast() }
+        let standardized = (path as NSString).standardizingPath.lowercased()
+        let dataVolume = DataVolume.mountPoint.lowercased()
+        let p = (standardized.isInside(dataVolume) ? String(standardized.dropFirst(dataVolume.count)) : standardized)
+            .withoutTrailingSlashes
         switch p {
         case "/private/tmp", "/private/etc", "/private/var": return String(p.dropFirst("/private".count))
         default: return p

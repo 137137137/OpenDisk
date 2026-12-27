@@ -74,9 +74,7 @@ enum VolumeAttributes {
 
     static func isOnDiskFileSystem(_ path: String, mounts: [Mount]) -> Bool {
         let containing = mounts
-            .filter { mount in
-                mount.path == "/" || path == mount.path || path.hasPrefix(mount.path + "/")
-            }
+            .filter { path.isAtOrInside($0.path) }
             .max { $0.path.utf8.count < $1.path.utf8.count }
         guard let containing else { return false }
         return diskFileSystems.contains(containing.fileSystem)

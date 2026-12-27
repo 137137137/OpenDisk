@@ -157,9 +157,7 @@ final class ScanAccess {
         containing path: String, in roots: some Sequence<String>
     ) -> String? {
         roots
-            .filter { root in
-                path == root || path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
-            }
+            .filter { path.isAtOrInside($0) }
             .max { $0.count < $1.count }
     }
 

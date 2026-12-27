@@ -14,7 +14,7 @@ struct NavigationHistory: Equatable, Sendable {
         guard current != root else { return nil }
         if StorageLocation(id: current).filePath == nil { return root }
         let parent = (current as NSString).deletingLastPathComponent
-        guard parent.hasPrefix(root.directoryPrefix) || parent == root else { return root }
+        guard parent.isAtOrInside(root) else { return root }
         return parent
     }
 
