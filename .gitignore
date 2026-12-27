@@ -4,6 +4,10 @@
 Icon
 ._*
 
+.env
+.env.*
+!.env.example
+
 xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
