@@ -123,6 +123,7 @@ struct DiskAnalysisView: View {
             collector.knownSize = { [analyzer] path in
                 analyzer.isScanning ? nil : analyzer.size(ofPath: path)
             }
+            collector.duplicateGroups = { [analyzer] in analyzer.duplicates.groups }
             guard !hasInitiallyScanned else { return }
             hasInitiallyScanned = true
             scan(rootPath)

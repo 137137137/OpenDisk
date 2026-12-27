@@ -88,6 +88,59 @@ struct DuplicateFinderTests {
         }
     }
 
+    @Test("collecting every copy from the duplicates list keeps one and protects it")
+    @MainActor
+    func collectingAllCopiesKeepsOne() async throws {
+        try await withScratchFolder { folder in
+            let content = randomBytes(8192)
+            let paths = try ["a", "b", "c"].map { try write(content, to: folder, $0) }
+            let unrelated = try write(randomBytes(4096), to: folder, "unrelated")
+            let groups = try await DuplicateFinder.findDuplicates(among: candidates(paths))
+            let group = try #require(groups.first)
+            let files = group.files.map { CollectedFile($0.folderItem) }
+            let other = CollectedFile(path: unrelated, name: "unrelated", size: 4096, isDirectory: false)
+
+            let collector = Collector(remover: { try FileManager.default.removeItem(at: $0) })
+            collector.duplicateGroups = { groups }
+            #expect(collector.add(files + [other]))
+            #expect(collector.items.map(\.path) == [files[1].path, files[2].path, unrelated])
+            #expect(collector.blockedNotice != nil)
+            #expect(!collector.add([files[0]]))
+
+            let result = await collector.deleteAll(.delete)
+            #expect(result.processedCount == 3)
+            #expect(FileManager.default.fileExists(atPath: files[0].path))
+            #expect(!FileManager.default.fileExists(atPath: files[1].path))
+        }
+    }
+
+    @Test("a partial selection is tied to a copy that stays, and the last copy is never collected")
+    @MainActor
+    func partialSelectionKeepsACopy() async throws {
+        try await withScratchFolder { folder in
+            let content = randomBytes(8192)
+            let paths = try ["a", "b", "c"].map { try write(content, to: folder, $0) }
+            let groups = try await DuplicateFinder.findDuplicates(among: candidates(paths))
+            let files = try #require(groups.first).files.map { CollectedFile($0.folderItem) }
+
+            let collector = Collector(remover: { _ in Issue.record("Removed a copy whose kept file was gone") })
+            collector.duplicateGroups = { groups }
+            #expect(collector.add([files[1]]))
+            #expect(collector.blockedNotice == nil)
+            #expect(collector.add([files[0], files[2]]))
+            #expect(Set(collector.items.map(\.path)).count == 2)
+            let keptPath = try #require(files.map(\.path).first { !collector.contains(path: $0) })
+            #expect(!collector.add([CollectedFile(path: keptPath, name: "kept", size: 8192, isDirectory: false)]))
+
+            collector.clear()
+            #expect(collector.add([files[1]]))
+            try FileManager.default.removeItem(atPath: files[0].path)
+            let result = await collector.deleteAll(.delete)
+            #expect(result.processedCount == 0)
+            #expect(FileManager.default.fileExists(atPath: files[1].path))
+        }
+    }
+
     @Test("Keep This Copy protects the surviving file through disposal")
     @MainActor
     func keepOnly() async throws {

@@ -19,6 +19,7 @@ final class Collector {
     private var restricted: [String: [String]] = [:]
     @ObservationIgnored private var lookups: [String: Task<Void, Never>] = [:]
     @ObservationIgnored var knownSize: (@MainActor (String) -> Int64?)?
+    @ObservationIgnored var duplicateGroups: (@MainActor () -> [DuplicateGroup])?
 
     struct RelatedSuggestion: Equatable {
         let files: [CollectedFile]
@@ -58,8 +59,49 @@ final class Collector {
     @discardableResult
     func add(_ files: [CollectedFile]) -> Bool {
         let previous = revision
-        recordingUndo { files.forEach { appendOne($0) } }
+        recordingUndo { appendKeepingOneCopy(files) }
         return revision != previous
+    }
+
+    private func appendKeepingOneCopy(_ files: [CollectedFile]) {
+        let groups = duplicateGroups?() ?? []
+        guard !groups.isEmpty else {
+            files.forEach { appendOne($0) }
+            return
+        }
+        let requested = Dictionary(files.map { ($0.path, $0) }) { first, _ in first }
+        var grouped = Set<String>()
+        var keptRequestedCopy = false
+        for group in groups {
+            var wanted = group.files.filter { requested[$0.path] != nil }
+            guard !wanted.isEmpty else { continue }
+            grouped.formUnion(wanted.map(\.path))
+            let spare = group.files.lazy
+                .filter { [targets] file in
+                    requested[file.path] == nil && !targets.contains(path: file.path)
+                        && !targets.containsDirectory(above: file.path)
+                }
+                .compactMap(\.snapshot)
+                .first(where: \.isCurrent)
+            let kept: FileSnapshot
+            if let spare {
+                kept = spare
+            } else if let index = wanted.firstIndex(where: { $0.snapshot?.isCurrent == true }),
+                      let snapshot = wanted[index].snapshot {
+                kept = snapshot
+                wanted.remove(at: index)
+                keptRequestedCopy = true
+            } else {
+                flagBlocked(FileDisposal.Failure.changed.localizedDescription)
+                continue
+            }
+            for duplicate in wanted {
+                guard let snapshot = duplicate.snapshot, let file = requested[duplicate.path] else { continue }
+                appendOne(file, protection: .init(duplicate: snapshot, kept: kept))
+            }
+        }
+        for file in files where !grouped.contains(file.path) { appendOne(file) }
+        if keptRequestedCopy { flagBlocked(String(localized: "One copy of each duplicate was kept")) }
     }
 
     func add(_ file: CollectedFile) { add([file]) }
