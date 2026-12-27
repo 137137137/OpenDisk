@@ -35,6 +35,33 @@ struct FileTreeCompactionTests {
         return tree
     }
 
+    @Test("visible counts follow detached, restored and compacted subtrees")
+    func reachableCounts() throws {
+        var tree = FileTree(rootName: "/")
+        #expect(tree.itemCount == 0)
+        let folder = tree.addNode(name: "folder", parent: 0, size: 0, isDirectory: true)
+        tree.addNode(name: "child", parent: folder, size: 14, isDirectory: false)
+        tree.rollUpDirectorySizes()
+        #expect(tree.itemCount == 2)
+        let original = tree
+        tree.removeChild(named: "folder", of: 0)
+        #expect(tree.itemCount == 0)
+        #expect(tree.nodeCount == 3)
+        #expect(original.itemCount == 2)
+        tree.link(folder, under: 0)
+        let initiallyCompacted = tree.compactIfFragmented()
+        #expect(!initiallyCompacted)
+        #expect(tree.reachableNodeCount == 3)
+        tree.removeAllChildren(of: folder)
+        #expect(tree.itemCount == 1)
+        let decoded = try #require(FileTree(serializedData: tree.serializedData()))
+        #expect(decoded.itemCount == 1)
+        let compacted = tree.compactIfFragmented()
+        #expect(compacted)
+        #expect(tree.itemCount == 1)
+        #expect(tree.nodeCount == 2)
+    }
+
     @Test("drops unreachable nodes and keeps everything reachable")
     func compactsOrphans() {
         var tree = fragmentedTree()

@@ -37,6 +37,7 @@ struct FileTree: Sendable {
         let fileID: UInt64
     }
 
+    private var cachedReachableNodeCount: Int?
     private var nodes: [Node]
     private var names: [String]
     private var hardLinks: [NodeID: HardLink] = [:]
@@ -169,12 +170,14 @@ struct FileTree: Sendable {
     }
 
     mutating func link(_ id: NodeID, under parent: NodeID) {
+        cachedReachableNodeCount = nil
         nodes[Int(id)].parent = parent
         nodes[Int(id)].nextSibling = nodes[Int(parent)].firstChild
         nodes[Int(parent)].firstChild = id
     }
 
     mutating func removeAllChildren(of parent: NodeID) {
+        cachedReachableNodeCount = nil
         var current = nodes[Int(parent)].firstChild
         while current != Self.noNode {
             let next = nodes[Int(current)].nextSibling
@@ -198,6 +201,7 @@ struct FileTree: Sendable {
                 }
                 nodes[Int(current)].parent = Self.noNode
                 nodes[Int(current)].nextSibling = Self.noNode
+                cachedReachableNodeCount = nil
                 return current
             }
             previous = current
@@ -230,6 +234,12 @@ struct FileTree: Sendable {
     }
 
     var nodeCount: Int { nodes.count }
+
+    var reachableNodeCount: Int {
+        cachedReachableNodeCount ?? reachabilityBitmap().count(where: { $0 })
+    }
+
+    var itemCount: Int { reachableNodeCount - 1 }
 
     func name(of id: NodeID) -> String { names[Int(id)] }
     func size(of id: NodeID) -> Int64 { nodes[Int(id)].size }
@@ -364,7 +374,8 @@ struct FileTree: Sendable {
     @discardableResult
     mutating func compactIfFragmented(minimumFraction: Double = 0.25) -> Bool {
         let reachable = reachabilityBitmap()
-        let live = reachable.reduce(0) { $0 + ($1 ? 1 : 0) }
+        let live = reachable.count(where: { $0 })
+        cachedReachableNodeCount = live
         let dead = nodes.count - live
         guard dead > 0, Double(dead) >= Double(nodes.count) * minimumFraction else {
             return false
@@ -433,6 +444,7 @@ struct FileTree: Sendable {
             }
         }
 
+        cachedReachableNodeCount = order.count
         for id in order.reversed() where id != Self.rootID {
             let parent = nodes[Int(id)].parent
             if parent != Self.noNode {

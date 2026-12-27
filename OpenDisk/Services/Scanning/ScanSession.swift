@@ -123,7 +123,7 @@ final class ScanSession {
             guard !Task.isCancelled, self.generation == generation else { return }
             self.progress = ScanProgress(
                 scannedBytes: result.tree.size(of: FileTree.rootID),
-                itemsScanned: max(self.progress.itemsScanned, result.tree.nodeCount - 1)
+                itemsScanned: result.tree.itemCount
             )
             self.duration = Date().timeIntervalSince(start)
             self.startDate = nil

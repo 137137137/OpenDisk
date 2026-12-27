@@ -119,6 +119,7 @@ final class ScanEngine: DiskScanning {
             cancellation.cancel()
         }
 
+        metrics.reset(bytes: tree.size(of: FileTree.rootID), items: tree.itemCount)
         return ScanResult(
             rootPath: path, tree: tree,
             unreadableDirectories: tree.unreadableDirectories.count
@@ -238,7 +239,7 @@ final class ScanEngine: DiskScanning {
                         if applied && !isCancelled() {
                             let tree = live.withLock { $0 }
                             metrics.reset(
-                                bytes: tree.size(of: FileTree.rootID), items: tree.nodeCount
+                                bytes: tree.size(of: FileTree.rootID), items: tree.itemCount
                             )
                             metrics.setPhase(.scanning)
                             saveCacheInBackground(tree: tree, rootPath: path, exclusions: exclusions, header: ScanCache.Header(
