@@ -9,7 +9,7 @@ final class ScanEngine: DiskScanning {
     private static let progressInterval: Duration = .milliseconds(33)
     private static let minPartialSnapshotInterval: Duration = .milliseconds(500)
     private static let maxPartialSnapshotInterval: Duration = .seconds(15)
-    private static let snapshotBackoffMultiplier = 8
+    private static let snapshotBackoffMultiplier = 16
 
     private static let processTuning: Void = {
         setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, IOPOL_IMPORTANT)
