@@ -65,7 +65,7 @@ struct DiskAnalysisView: View {
                 .frame(minWidth: 340, idealWidth: 600, maxWidth: .infinity, maxHeight: .infinity)
             if showInspector {
                 AnalysisInspector(
-                    rootPath: rootPath, rootName: rootName, analyzer: analyzer, collector: collector, navigate: navigateLeavingSearch,
+                    rootPath: rootPath, analyzer: analyzer, collector: collector, navigate: navigateLeavingSearch,
                     goBack: {
                         exitSearch()
                         goBack()
