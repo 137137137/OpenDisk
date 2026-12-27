@@ -18,5 +18,6 @@ let package = Package(
             ]
         ),
         .testTarget(name: "OpenDiskTests", dependencies: ["OpenDisk"], path: "OpenDiskTests"),
+        .testTarget(name: "OpenDiskBenchmarks", dependencies: ["OpenDisk"], path: "OpenDiskBenchmarks"),
     ]
 )
