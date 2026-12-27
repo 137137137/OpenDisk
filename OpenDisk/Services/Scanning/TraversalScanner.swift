@@ -7,7 +7,7 @@ import Foundation
 /// file contributes its allocated size, while later links retain their names and metadata.
 enum TraversalScanner {
     static var subtreeWorkerCount: Int {
-        min(5, max(3, ProcessInfo.processInfo.activeProcessorCount / 4))
+        min(8, max(3, ProcessInfo.processInfo.activeProcessorCount / 2))
     }
 
     static var volumeWorkerCount: Int {
