@@ -15,6 +15,7 @@ struct ReviewPrompt {
         #endif
     }
 
+    static let enabledKey = "review_prompt_enabled"
     private static let completedScansKey = "review_completed_scans"
     private static let promptedVersionKey = "review_prompted_version"
 
@@ -27,6 +28,10 @@ struct ReviewPrompt {
     ) {
         self.defaults = defaults
         self.version = version
+    }
+
+    private var isEnabled: Bool {
+        defaults.object(forKey: Self.enabledKey) as? Bool ?? true
     }
 
     private var alreadyAskedThisVersion: Bool {
@@ -44,7 +49,7 @@ struct ReviewPrompt {
     }
 
     private func claim(if due: Bool) -> Bool {
-        guard due, !alreadyAskedThisVersion else { return false }
+        guard due, isEnabled, !alreadyAskedThisVersion else { return false }
         defaults.set(version, forKey: Self.promptedVersionKey)
         return true
     }

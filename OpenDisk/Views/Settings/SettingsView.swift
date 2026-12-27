@@ -5,6 +5,7 @@ struct SettingsView: View {
     @State private var isCheckingAccess = false
     @AppStorage("fda_show_prompt_at_startup") private var showPromptAtStartup = true
     @AppStorage(FreeSpaceInfo.defaultsKey) private var showFreeSpace = true
+    @AppStorage(ReviewPrompt.enabledKey) private var asksForRating = true
     @State private var keyBindings = KeyBindingStore.shared
     @State private var language = AppLanguage.current
     @State private var exclusions = ScanExclusionStore.shared
@@ -68,6 +69,27 @@ struct SettingsView: View {
                 }
             } header: {
                 Label("Startup Behavior", systemImage: "power")
+            }
+
+            if ReviewPrompt.isAvailable {
+                Section {
+                    Toggle(isOn: $asksForRating) {
+                        VStack(alignment: .leading) {
+                            Text("Ask me to rate OpenDisk")
+
+                            Text("Asks at most once per version, after a scan or a large cleanup.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.asksForRating")
+                } header: {
+                    Label {
+                        Text(verbatim: "App Store")
+                    } icon: {
+                        Image(systemName: "star")
+                    }
+                }
             }
 
             Section {
