@@ -18,7 +18,7 @@
 
 <br/><br/>
 
-<img src="docs/demo.gif" alt="OpenDisk scanning a sample drive at four times real speed, first filling in the ring chart, then filling in the treemap" width="860"/>
+<img src="docs/demo.gif" alt="OpenDisk scanning a sample drive, sped up, first filling in the ring chart, then filling in the treemap" width="860"/>
 
 </div>
 
