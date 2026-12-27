@@ -4,6 +4,16 @@ import Foundation
 import Security
 
 enum RelatedFiles {
+    @MainActor
+    static func runningAppNames(in items: [CollectedFile]) -> [String] {
+        items.filter(\.isApp).compactMap { app in
+            guard let id = RelatedFiles.bundleIdentifier(ofAppAt: app.path),
+                  let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).first
+            else { return nil }
+            return running.localizedName ?? (app.name as NSString).deletingPathExtension
+        }
+    }
+
     enum Kind: String, Codable, Sendable {
         case applicationSupport, caches, preferences, container, groupContainer
         case savedState, logs, webData, cookies, scripts, launchAgent, temporary
@@ -265,7 +275,7 @@ enum RelatedFiles {
     private static func userDirectory(_ name: Int32) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
         guard confstr(name, &buffer, buffer.count) > 0,
-              let resolved = realpath(String(cString: buffer), nil) else { return nil }
+              let resolved = realpath(buffer, nil) else { return nil }
         defer { free(resolved) }
         return String(cString: resolved)
     }

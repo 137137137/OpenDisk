@@ -1,13 +1,43 @@
 import Foundation
 
-enum HiddenSpaceInfo {
-    static let folderName = String(localized: "Purgeable Space")
-    static var sentinelPath: String { "::" + folderName }
+enum StorageLocation: Hashable, Codable, Sendable {
+    case file(String)
+    case purgeableSpace
+    case freeSpace
+    case invalid(String)
+
+    init(id: String) {
+        switch id {
+        case Self.purgeableSpace.id: self = .purgeableSpace
+        case Self.freeSpace.id: self = .freeSpace
+        default: self = id.hasPrefix("/") ? .file(id) : .invalid(id)
+        }
+    }
+
+    var id: String {
+        switch self {
+        case .file(let path), .invalid(let path): path
+        case .purgeableSpace: "opendisk:purgeable"
+        case .freeSpace: "opendisk:free"
+        }
+    }
+
+    var filePath: String? {
+        guard case .file(let path) = self else { return nil }
+        return path
+    }
+
+    var displayName: String {
+        switch self {
+        case .file(let path): (path as NSString).lastPathComponent
+        case .purgeableSpace: String(localized: "Purgeable Space")
+        case .freeSpace: String(localized: "Free Space")
+        case .invalid: ""
+        }
+    }
 }
 
 enum FreeSpaceInfo {
-    static let name = String(localized: "Free Space")
-    static var sentinelPath: String { "::" + name }
     static let defaultsKey = "chart_show_free_space"
 }
 
@@ -33,7 +63,6 @@ enum CleanableCacheCatalog {
             Location(name: String(localized: "Composer Cache"), path: home + "/.composer/cache"),
             Location(name: String(localized: "Xcode DerivedData"), path: home + "/Library/Developer/Xcode/DerivedData"),
             Location(name: String(localized: "Xcode iOS DeviceSupport"), path: home + "/Library/Developer/Xcode/iOS DeviceSupport"),
-            Location(name: String(localized: "Xcode Archives"), path: home + "/Library/Developer/Xcode/Archives"),
             Location(name: String(localized: "Playwright Browsers"), path: home + "/.cache/ms-playwright"),
             Location(name: String(localized: "Puppeteer Browsers"), path: home + "/.cache/puppeteer"),
             Location(name: String(localized: "Chrome Cache"), path: home + "/Library/Caches/Google/Chrome"),
@@ -41,7 +70,6 @@ enum CleanableCacheCatalog {
             Location(name: String(localized: "Hugging Face Cache"), path: home + "/.cache/huggingface"),
             Location(name: String(localized: "PyTorch Hub Cache"), path: home + "/.cache/torch"),
             Location(name: String(localized: "User Logs"), path: home + "/Library/Logs"),
-            Location(name: String(localized: "Trash"), path: home + "/.Trash"),
             Location(name: String(localized: "System Caches"), path: "/Library/Caches"),
         ]
     }

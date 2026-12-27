@@ -233,11 +233,11 @@ struct CollectorTests {
         collector.add([a, dir])
         #expect(collector.count == 2)
 
-        let result = await collector.deleteAll()
+        let result = await collector.deleteAll(.delete)
 
-        #expect(result.deletedCount == 2)
+        #expect(result.processedCount == 2)
         #expect(result.failures.isEmpty)
-        #expect(result.freedBytes == 12)
+        #expect(result.processedBytes == 12)
         #expect(!FileManager.default.fileExists(atPath: a.path))
         #expect(!FileManager.default.fileExists(atPath: dir.path))
         #expect(collector.isEmpty)
@@ -256,12 +256,12 @@ struct CollectorTests {
         collector.add([a, doomed])
         try FileManager.default.removeItem(at: doomed.url)
 
-        let result = await collector.deleteAll()
+        let result = await collector.deleteAll(.delete)
 
-        #expect(result.deletedCount == 1)
+        #expect(result.processedCount == 1)
         #expect(result.failures.count == 1)
         #expect(result.failures.first?.path == doomed.path)
-        #expect(result.freedBytes == 4)
+        #expect(result.processedBytes == 4)
         #expect(collector.count == 1)
         #expect(collector.contains(path: doomed.path))
         #expect(!collector.contains(path: a.path))
@@ -285,9 +285,9 @@ struct CollectorTests {
         let result = await collector.deleteAll(.trash)
 
         #expect(result.disposal == .trash)
-        #expect(result.deletedCount == 2)
+        #expect(result.processedCount == 2)
         #expect(result.failures.isEmpty)
-        #expect(result.freedBytes == 12)
+        #expect(result.processedBytes == 12)
         #expect(!FileManager.default.fileExists(atPath: a.path))
         #expect(!FileManager.default.fileExists(atPath: dir.path))
         #expect(FileManager.default.fileExists(atPath: trash.appendingPathComponent("a.bin").path))
@@ -314,16 +314,16 @@ struct CollectorTests {
 
         let result = await collector.deleteAll(.trash)
 
-        #expect(result.deletedCount == 1)
-        #expect(result.freedBytes == 4)
+        #expect(result.processedCount == 1)
+        #expect(result.processedBytes == 4)
         #expect(result.failures.map(\.path) == [refused.path])
         #expect(FileManager.default.fileExists(atPath: refused.path))
         #expect(collector.count == 1)
         #expect(collector.contains(path: refused.path))
     }
 
-    @Test("deleteAll defaults to permanent deletion and never calls the trasher")
-    func deleteAllDefaultSkipsTrasher() async throws {
+    @Test("explicit permanent deletion never calls the trasher")
+    func deleteAllPermanentSkipsTrasher() async throws {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let a = try makeFile("a.bin", in: root, bytes: 4)
@@ -331,15 +331,16 @@ struct CollectorTests {
         let collector = Collector(trasher: { _ in Issue.record("trasher should not run for .delete") })
         collector.add(a)
 
-        let result = await collector.deleteAll()
+        let result = await collector.deleteAll(.delete)
 
         #expect(result.disposal == .delete)
-        #expect(result.deletedCount == 1)
+        #expect(result.processedCount == 1)
         #expect(!FileManager.default.fileExists(atPath: a.path))
     }
 
     @Test("dropping a dragged-out item where nothing accepts it removes it from the collector")
     func dragOutToNowhereRemoves() throws {
+        let drag = CollectorDrag()
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let a = try makeFile("a.txt", in: root)
@@ -347,11 +348,11 @@ struct CollectorTests {
         let collector = Collector()
         collector.add([a, b])
 
-        collector.beginDragOut([a])
-        collector.endDragOut(operation: [])
+        drag.beginDragOut([a], from: collector)
+        drag.endDragOut(operation: [])
 
         #expect(collector.items == [b])
-        #expect(collector.draggingOut == nil)
+        #expect(drag.draggingOut == nil)
         #expect(FileManager.default.fileExists(atPath: a.path))
         collector.undo()
         #expect(collector.items == [a, b])
@@ -359,39 +360,222 @@ struct CollectorTests {
 
     @Test("dropping back on the collector keeps the item, elsewhere in the window removes it")
     func dragOutRespectsKeepZones() throws {
+        let drag = CollectorDrag()
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let a = try makeFile("a.txt", in: root)
         let b = try makeFile("b.txt", in: root)
         let collector = Collector()
         collector.add([a, b])
-        collector.keepZones["footer"] = CGRect(x: 0, y: 400, width: 400, height: 60)
+        drag.keepZones["footer"] = CGRect(x: 0, y: 400, width: 400, height: 60)
 
-        collector.beginDragOut([a])
-        collector.endDragOut(operation: .copy)
-        collector.resolveDragOut(droppedAt: CGPoint(x: 100, y: 420))
+        drag.beginDragOut([a], from: collector)
+        drag.endDragOut(operation: .copy)
+        drag.resolveDragOut(droppedAt: CGPoint(x: 100, y: 420))
         #expect(collector.items == [a, b])
-        #expect(collector.draggingOut == nil)
+        #expect(drag.draggingOut == nil)
 
-        collector.beginDragOut([a])
-        collector.resolveDragOut(droppedAt: CGPoint(x: 100, y: 100))
-        collector.endDragOut(operation: .copy)
+        drag.beginDragOut([a], from: collector)
+        drag.resolveDragOut(droppedAt: CGPoint(x: 100, y: 100))
+        drag.endDragOut(operation: .copy)
         #expect(collector.items == [b])
     }
 
     @Test("dragging out everything clears the collector and the files stay on disk")
     func dragOutAll() throws {
+        let drag = CollectorDrag()
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let files = try ["a", "b", "c"].map { try makeFile("\($0).txt", in: root) }
         let collector = Collector()
         collector.add(files)
 
-        collector.beginDragOut(collector.items)
-        collector.endDragOut(operation: [])
+        drag.beginDragOut(collector.items, from: collector)
+        drag.endDragOut(operation: [])
 
         #expect(collector.isEmpty)
         let allExist = files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
         #expect(allExist)
+    }
+
+    @Test("both operations refuse a replacement at a collected path", arguments: [Collector.Disposal.trash, .delete])
+    func refusesReplacement(_ method: Collector.Disposal) async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try makeFile("report", in: root)
+        let refuse: FileDisposal.Operation = { _ in Issue.record("Replacement reached disposal") }
+        let collector = Collector(trasher: refuse, remover: refuse)
+        collector.add(original)
+        collector.clear()
+        try FileManager.default.moveItem(at: original.url, to: root.appendingPathComponent("previous"))
+        let replacement = try makeFile(original.name, in: root)
+        collector.undo()
+
+        let result = await collector.deleteAll(method)
+
+        #expect(result.failures.map(\.path) == [original.path])
+        #expect(result.processedCount == 0)
+        #expect(result.processedBytes == 0)
+        #expect(collector.items == [original])
+        #expect(collector.blockedNotice != nil)
+        #expect(FileManager.default.fileExists(atPath: replacement.path))
+    }
+
+    @Test("a directory replaced with a symbolic link cannot redirect disposal")
+    func directoryReplacedBySymlink() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeDir("folder", in: root)
+        let other = try makeDir("other", in: root)
+        let collector = Collector(remover: { _ in Issue.record("Replaced folder reached removal") })
+        collector.add(folder)
+        try FileManager.default.moveItem(at: folder.url, to: root.appendingPathComponent("original"))
+        try FileManager.default.createSymbolicLink(at: folder.url, withDestinationURL: other.url)
+        let result = await collector.deleteAll(.delete)
+        #expect(result.failures.map(\.path) == [folder.path])
+        #expect(collector.items == [folder])
+        #expect(result.processedCount == 0)
+    }
+
+    @Test("an outdated confirmation cannot dispose of a changed selection")
+    func changedSelectionAfterConfirmation() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let a = try makeFile("a", in: root)
+        let b = try makeFile("b", in: root)
+        let collector = Collector(remover: { _ in Issue.record("Unexpected removal") })
+        collector.add(a)
+        let revision = collector.revision
+        collector.add(b)
+        let result = await collector.deleteAll(.delete, confirmedAt: revision)
+        #expect(result == nil)
+        #expect(collector.items == [a, b])
+        #expect(collector.canUndo)
+    }
+
+    @Test("an in-place edit after collection prevents disposal", arguments: [Collector.Disposal.trash, .delete])
+    func modifiedContents(_ method: Collector.Disposal) async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try makeFile("notes", in: root)
+        let refused: FileDisposal.Operation = { _ in Issue.record("Edited item was processed") }
+        let collector = Collector(trasher: refused, remover: refused)
+        collector.add(file)
+        let handle = try FileHandle(forWritingTo: file.url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data([1]))
+        try handle.close()
+        let result = await collector.deleteAll(method)
+        #expect(result.failures.map(\.path) == [file.path])
+        #expect(collector.items == [file])
+    }
+
+    @Test("a pending batch owns its targets and unrelated additions survive")
+    func mutationsDuringDisposal() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeDir("folder", in: root)
+        let a = try makeFile("a", in: folder.url)
+        let b = try makeFile("b", in: root)
+        let c = try makeFile("c", in: root)
+        let started = AsyncStream<Void>.makeStream()
+        let gate = DispatchSemaphore(value: 0)
+        let processed = Mutex<[String]>([])
+        let collector = Collector(trasher: { url in
+            processed.withLock { $0.append(url.path) }
+            if url.path == a.path {
+                started.continuation.finish()
+                guard gate.wait(timeout: .now() + 5) == .success else { throw CocoaError(.userCancelled) }
+            } else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
+        }, remover: { _ in Issue.record("Concurrent disposal ran") })
+        collector.add(a)
+        collector.add(b)
+        let disposal = Task { await collector.deleteAll(.trash) }
+        for await _ in started.stream {}
+        #expect(collector.isDeleting)
+        #expect(!collector.canUndo)
+        collector.undo()
+        collector.remove(b)
+        collector.clear()
+        collector.add(folder)
+        collector.add(c)
+        #expect(collector.items == [a, b, c])
+        let concurrent = await collector.deleteAll(.delete)
+        #expect(concurrent.processedCount == 0)
+        gate.signal()
+        let result = await disposal.value
+        #expect(!collector.isDeleting)
+        #expect(processed.withLock { $0 } == [a.path, b.path])
+        #expect(result.trashedBytes == a.size)
+        #expect(result.removedBytes == 0)
+        #expect(result.failures.map(\.path) == [b.path])
+        #expect(collector.items == [b, c])
+    }
+
+    @Test("permanent removal is injectable and accounts for only successful targets")
+    func injectableRemoval() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let a = try makeFile("a", in: root)
+        let b = try makeFile("b", in: root)
+        let collector = Collector(remover: { url in
+            if url.path == b.path { throw CocoaError(.fileWriteNoPermission) }
+        })
+        collector.add([a, b])
+        let result = await collector.deleteAll(.delete)
+        #expect(result.removedBytes == a.size)
+        #expect(result.trashedBytes == 0)
+        #expect(collector.items == [b])
+        #expect(FileManager.default.fileExists(atPath: a.path))
+    }
+
+    @Test("bulk purgeable collection excludes the Trash and Xcode Archives")
+    func recoverableFilesAreNotCaches() {
+        #expect(!CleanableCacheCatalog.locations.contains { $0.path.hasSuffix("/.Trash") })
+        #expect(!CleanableCacheCatalog.locations.contains { $0.path.hasSuffix("/Xcode/Archives") })
+    }
+
+    @Test("cancelling a disposal leaves unstarted items in the collector")
+    func cancelDisposal() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let a = try makeFile("first", in: root)
+        let b = try makeFile("second", in: root)
+        let started = AsyncStream<Void>.makeStream()
+        let gate = DispatchSemaphore(value: 0)
+        let processed = Mutex<[String]>([])
+        let collector = Collector(remover: { url in
+            processed.withLock { $0.append(url.path) }
+            if url.path == a.path {
+                started.continuation.finish()
+                guard gate.wait(timeout: .now() + 5) == .success else { throw CocoaError(.userCancelled) }
+            }
+        })
+        collector.add([a, b])
+        let disposal = Task { await collector.deleteAll(.delete) }
+        for await _ in started.stream {}
+        disposal.cancel()
+        gate.signal()
+        let result = await disposal.value
+        #expect(processed.withLock { $0 } == [a.path])
+        #expect(result.processedCount == 1)
+        #expect(result.failures.map(\.path) == [b.path])
+        #expect(collector.items == [b])
+        #expect(!collector.isDeleting)
+    }
+
+    @Test("collection rejects ambiguous path spellings and invalid sizes")
+    func malformedTargets() throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeDir("folder", in: root)
+        let collector = Collector()
+        for path in [folder.path + "/", root.path + "//folder", root.path + "/./folder", folder.path + "\0"] {
+            collector.add(CollectedFile(path: path, name: "folder", size: 0, isDirectory: true))
+        }
+        collector.add(CollectedFile(path: folder.path, name: "folder", size: -1, isDirectory: true))
+        #expect(collector.isEmpty)
     }
 }

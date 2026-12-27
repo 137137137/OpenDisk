@@ -171,6 +171,17 @@ struct ScanExclusionsTests {
             }
             #expect(ScanCache.peek(forRoot: root.path, exclusions: exclusions) != nil)
             #expect(ScanCache.peek(forRoot: root.path, exclusions: .none) == nil)
+            let entry = try #require(ScanCache.load(forRoot: root.path, exclusions: exclusions))
+            #expect(entry.tree.nodeCount == tree.nodeCount)
+            let url = try #require(ScanCache.cacheFileURL(forRoot: root.path, exclusions: exclusions))
+            let original = try Data(contentsOf: url)
+            for (offset, value) in [(12, Double.nan), (20, Double.infinity), (20, -1.0)] {
+                var damaged = original
+                withUnsafeBytes(of: value) { damaged.replaceSubrange(offset..<(offset + $0.count), with: $0) }
+                try damaged.write(to: url, options: .atomic)
+                #expect(ScanCache.peek(forRoot: root.path, exclusions: exclusions) == nil)
+                #expect(ScanCache.load(forRoot: root.path, exclusions: exclusions) == nil)
+            }
         }
     }
 }

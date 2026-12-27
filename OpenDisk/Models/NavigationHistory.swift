@@ -8,7 +8,7 @@ struct NavigationHistory: Equatable, Sendable {
 
     static func parent(of current: String, root: String) -> String? {
         guard current != root else { return nil }
-        if current.hasPrefix("::") { return root }
+        if StorageLocation(id: current).filePath == nil { return root }
         let parent = (current as NSString).deletingLastPathComponent
         guard parent.hasPrefix(root.directoryPrefix) || parent == root else { return root }
         return parent

@@ -1,9 +1,8 @@
 import Foundation
-import SwiftUI
-import UniformTypeIdentifiers
 
 struct CollectedFile: Codable, Identifiable, Hashable, Sendable {
-    let path: String
+    let location: StorageLocation
+    var path: String { location.id }
     let name: String
     let size: Int64
     let isDirectory: Bool
@@ -24,7 +23,7 @@ struct CollectedFile: Codable, Identifiable, Hashable, Sendable {
         relatedKind: RelatedFiles.Kind? = nil,
         relatedApp: String? = nil
     ) {
-        self.path = path
+        self.location = StorageLocation(id: path)
         self.name = name
         self.size = size
         self.isDirectory = isDirectory

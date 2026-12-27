@@ -1,5 +1,6 @@
 import CoreServices
 import Foundation
+import OSLog
 
 enum FSEventsChangeJournal {
     struct Changes {
@@ -89,7 +90,11 @@ enum FSEventsChangeJournal {
                     continue
                 }
 
-                guard index < paths.count else { continue }
+                guard index < paths.count else {
+                    collector.unreliable = true
+                    collector.finish(completed: false)
+                    return
+                }
                 let path = paths[index]
                 guard path.hasPrefix(collector.rootPrefix)
                         || path + "/" == collector.rootPrefix else { continue }
@@ -116,12 +121,14 @@ enum FSEventsChangeJournal {
             0.05,
             FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes)
         ) else {
+            Diagnostics.scanning.notice("Could not create the filesystem event stream")
             return nil
         }
 
         let queue = DispatchQueue(label: "OpenDisk.FSEventsChangeJournal", qos: .userInitiated)
         FSEventStreamSetDispatchQueue(stream, queue)
         guard FSEventStreamStart(stream) else {
+            Diagnostics.scanning.notice("Could not start the filesystem event stream")
             FSEventStreamInvalidate(stream)
             FSEventStreamRelease(stream)
             return nil
@@ -146,8 +153,17 @@ enum FSEventsChangeJournal {
             (collector.changedDirectories, collector.subtreesToRescan, collector.unreliable)
         }
 
-        guard completed, !unreliable,
-              directories.count + subtrees.count <= maxUsefulChanges else {
+        guard !Task.isCancelled else { return nil }
+        guard !unreliable else {
+            Diagnostics.scanning.notice("Filesystem events were dropped or the volume changed")
+            return nil
+        }
+        guard directories.count + subtrees.count <= maxUsefulChanges else {
+            Diagnostics.scanning.debug("Filesystem change count exceeded the replay limit")
+            return nil
+        }
+        guard completed else {
+            Diagnostics.scanning.notice("Filesystem change replay exceeded its time budget")
             return nil
         }
         return Changes(

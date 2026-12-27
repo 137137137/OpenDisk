@@ -26,7 +26,7 @@ struct NavigationHistoryTests {
 
     @Test("Back from a synthetic row returns to the root")
     func syntheticRow() {
-        #expect(NavigationHistory.parent(of: "::Caches", root: root) == root)
+        #expect(NavigationHistory.parent(of: StorageLocation.purgeableSpace.id, root: root) == root)
     }
 
     @Test("Back never leaves the scan root")

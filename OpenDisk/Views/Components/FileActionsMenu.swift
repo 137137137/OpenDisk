@@ -7,6 +7,11 @@ struct FileActionsMenu: View {
     @Environment(\.sidebarFolders) private var sidebarFolders
 
     var body: some View {
+        if file.location.filePath != nil { actions }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
         Button {
             collector.add(file)
         } label: {
@@ -22,7 +27,7 @@ struct FileActionsMenu: View {
             Label("Show in Finder", systemImage: "folder")
         }
 
-        if file.isDirectory, !file.path.hasPrefix("::") {
+        if file.isDirectory {
             if sidebarFolders.contains(file.path) {
                 Button {
                     sidebarFolders.remove(file.path)

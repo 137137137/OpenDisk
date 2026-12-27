@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 struct ReviewPrompt {
     static let writeReviewURL = URL(string: "macappstore://apps.apple.com/app/id6793260558?action=write-review")!
-    static let minimumFreedBytes: Int64 = 500_000_000
+    static let minimumRemovedBytes: Int64 = 500_000_000
     static let scansBeforeAsking = 1
 
     static var isAvailable: Bool {
@@ -39,8 +39,8 @@ struct ReviewPrompt {
         return claim(if: scans >= Self.scansBeforeAsking)
     }
 
-    func recordCleanup(freedBytes: Int64) -> Bool {
-        claim(if: freedBytes >= Self.minimumFreedBytes)
+    func recordCleanup(removedBytes: Int64) -> Bool {
+        claim(if: removedBytes >= Self.minimumRemovedBytes)
     }
 
     private func claim(if due: Bool) -> Bool {

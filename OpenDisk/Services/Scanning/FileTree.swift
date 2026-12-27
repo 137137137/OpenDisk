@@ -213,12 +213,15 @@ struct FileTree: Sendable {
         return nodeID(atComponents: path.dropFirst(prefix.count).split(separator: "/"))
     }
 
-    func childrenSortedForDisplay(of id: NodeID) -> [NodeID] {
-        sortedForDisplay(children(of: id))
-    }
-
-    func sortedForDisplay(_ ids: [NodeID]) -> [NodeID] {
-        ids.sorted {
+    func sortedChildrenForDisplay(of id: NodeID, including matches: (NodeID) -> Bool) throws -> [NodeID] {
+        var ids: [NodeID] = []
+        var visited = 0
+        try forEachChild(of: id) { child in
+            if visited.isMultiple(of: 1024) { try Task.checkCancellation() }
+            visited += 1
+            if matches(child) { ids.append(child) }
+        }
+        return try ids.sortedCheckingCancellation {
             let (a, b) = (size(of: $0), size(of: $1))
             return a == b
                 ? name(of: $0).localizedStandardCompare(name(of: $1)) == .orderedAscending
@@ -252,27 +255,29 @@ struct FileTree: Sendable {
         return count
     }
 
-    func childCount(of id: NodeID) -> Int {
-        var count = 0
+    func hasChildren(_ id: NodeID) -> Bool {
+        nodes[Int(id)].firstChild != Self.noNode
+    }
+
+    private func forEachChild(of id: NodeID, _ visit: (NodeID) throws -> Void) rethrows {
         var remaining = nodes.count
         var current = nodes[Int(id)].firstChild
         while current != Self.noNode, remaining > 0 {
+            try visit(current)
             remaining -= 1
-            count += 1
             current = nodes[Int(current)].nextSibling
         }
+    }
+
+    func childCount(of id: NodeID) -> Int {
+        var count = 0
+        forEachChild(of: id) { _ in count += 1 }
         return count
     }
 
     func children(of id: NodeID) -> [NodeID] {
         var result: [NodeID] = []
-        var remaining = nodes.count
-        var current = nodes[Int(id)].firstChild
-        while current != Self.noNode, remaining > 0 {
-            remaining -= 1
-            result.append(current)
-            current = nodes[Int(current)].nextSibling
-        }
+        forEachChild(of: id) { result.append($0) }
         return result
     }
 
@@ -312,14 +317,15 @@ struct FileTree: Sendable {
         return names[0].directoryPrefix + components.reversed().joined(separator: "/")
     }
 
-    func sizeAndKindArrays() -> (sizes: [Int64], directoryFlags: [Bool]) {
+    func sizeAndKindArrays() throws -> (sizes: [Int64], directoryFlags: [Bool]) {
         let count = nodes.count
         var sizes = [Int64](repeating: 0, count: count)
         var flags = [Bool](repeating: false, count: count)
-        nodes.withUnsafeBufferPointer { source in
-            sizes.withUnsafeMutableBufferPointer { sizesOut in
-                flags.withUnsafeMutableBufferPointer { flagsOut in
+        try nodes.withUnsafeBufferPointer { source in
+            try sizes.withUnsafeMutableBufferPointer { sizesOut in
+                try flags.withUnsafeMutableBufferPointer { flagsOut in
                     for index in 0..<count {
+                        if index.isMultiple(of: 4096) { try Task.checkCancellation() }
                         sizesOut[index] = source[index].size
                         flagsOut[index] = source[index].isDirectory
                     }
@@ -330,6 +336,11 @@ struct FileTree: Sendable {
     }
 
     func reachabilityBitmap() -> [Bool] {
+        reachabilityBitmap(checkCancellation: {})
+    }
+
+    func reachabilityBitmap(checkCancellation: () throws -> Void) rethrows -> [Bool] {
+        var edges = 0
         var visited = [Bool](repeating: false, count: nodes.count)
         var stack: [NodeID] = [Self.rootID]
         visited[Int(Self.rootID)] = true
@@ -338,6 +349,8 @@ struct FileTree: Sendable {
             var child = nodes[Int(current)].firstChild
             while child != Self.noNode, remaining > 0 {
                 remaining -= 1
+                edges += 1
+                if edges.isMultiple(of: 4096) { try checkCancellation() }
                 if !visited[Int(child)] {
                     visited[Int(child)] = true
                     stack.append(child)
@@ -410,12 +423,12 @@ struct FileTree: Sendable {
         visited[Int(Self.rootID)] = true
         while let current = stack.popLast() {
             order.append(current)
+            guard nodes[Int(current)].isDirectory else { continue }
+            nodes[Int(current)].size = 0
             var child = nodes[Int(current)].firstChild
-            while child != Self.noNode {
-                if !visited[Int(child)] {
-                    visited[Int(child)] = true
-                    stack.append(child)
-                }
+            while child != Self.noNode, !visited[Int(child)] {
+                visited[Int(child)] = true
+                stack.append(child)
                 child = nodes[Int(child)].nextSibling
             }
         }
@@ -545,7 +558,7 @@ struct FileTree: Sendable {
             }
 
             guard read(UInt32.self) == Self.serializationMagic,
-                  let count32 = read(UInt32.self), count32 > 0 else { return nil }
+                  let count32 = read(UInt32.self), count32 > 0, count32 <= NodeID.max else { return nil }
             let count = Int(count32)
             guard let sizes = readArray(Int64.self, count: count),
                   let parents = readArray(NodeID.self, count: count),
@@ -558,24 +571,32 @@ struct FileTree: Sendable {
 
             var rebuiltNames = [String]()
             rebuiltNames.reserveCapacity(count)
-            for length in nameLengths {
+            let blobEnd = offset + Int(blobLength)
+            for (index, length) in nameLengths.enumerated() {
                 let end = offset + Int(length)
-                guard end <= raw.count else { return nil }
-                rebuiltNames.append(String(
-                    decoding: UnsafeRawBufferPointer(rebasing: raw[offset..<end]),
-                    as: UTF8.self
-                ))
+                guard length > 0, end <= blobEnd else { return nil }
+                let bytes = UnsafeRawBufferPointer(rebasing: raw[offset..<end])
+                guard !bytes.contains(0), let name = String(bytes: bytes, encoding: .utf8),
+                      index == 0 || (name != "." && name != ".." && !bytes.contains(UInt8(ascii: "/"))) else { return nil }
+                rebuiltNames.append(name)
                 offset = end
             }
+            guard offset == blobEnd else { return nil }
 
             var rebuiltNodes = [Node]()
             rebuiltNodes.reserveCapacity(count)
             let bound = NodeID(count)
+            var fileBytes: Int64 = 0
             for index in 0..<count {
-                guard parents[index] >= Self.noNode, parents[index] < bound,
+                guard sizes[index] >= 0, directoryFlags[index] <= 1,
+                      parents[index] >= Self.noNode, parents[index] < bound,
                       firstChildren[index] >= Self.noNode, firstChildren[index] < bound,
                       nextSiblings[index] >= Self.noNode, nextSiblings[index] < bound
                 else { return nil }
+                if directoryFlags[index] == 0 {
+                    guard sizes[index] <= Int64.max - fileBytes else { return nil }
+                    fileBytes += sizes[index]
+                }
                 rebuiltNodes.append(Node(
                     size: sizes[index],
                     parent: parents[index],
@@ -584,7 +605,7 @@ struct FileTree: Sendable {
                     isDirectory: directoryFlags[index] != 0
                 ))
             }
-            guard let linkCount32 = read(UInt32.self) else { return nil }
+            guard Self.validLinks(in: rebuiltNodes), let linkCount32 = read(UInt32.self) else { return nil }
             let linkCount = Int(linkCount32)
             guard linkCount <= count,
                   let linkedIDs = readArray(NodeID.self, count: linkCount),
@@ -594,7 +615,11 @@ struct FileTree: Sendable {
             var rebuiltHardLinks = [NodeID: HardLink](minimumCapacity: linkCount)
             for index in 0..<linkCount {
                 let id = linkedIDs[index]
-                guard id > Self.rootID, id < bound, !rebuiltNodes[Int(id)].isDirectory else { return nil }
+                guard id > Self.rootID, id < bound, !rebuiltNodes[Int(id)].isDirectory,
+                      index == 0 || linkedIDs[index - 1] < id, allocatedSizes[index] >= 0 else { return nil }
+                let extra = max(allocatedSizes[index] - sizes[Int(id)], 0)
+                guard extra <= Int64.max - fileBytes else { return nil }
+                fileBytes += extra
                 rebuiltHardLinks[id] = HardLink(
                     key: HardLinkKey(device: devices[index], fileID: fileIDs[index]),
                     allocatedSize: allocatedSizes[index]
@@ -606,7 +631,8 @@ struct FileTree: Sendable {
             else { return nil }
             guard let directoryCount = read(UInt32.self), directoryCount <= count32,
                   let directories = readArray(NodeID.self, count: Int(directoryCount)),
-                  let directoryIDs = readArray(UInt64.self, count: Int(directoryCount)) else { return nil }
+                  let directoryIDs = readArray(UInt64.self, count: Int(directoryCount)),
+                  offset == raw.count else { return nil }
             var rebuiltFileIDs = [DirectoryFileID]()
             rebuiltFileIDs.reserveCapacity(directories.count)
             var previous = Self.noNode
@@ -623,6 +649,29 @@ struct FileTree: Sendable {
         hardLinks = result.hardLinks
         unreadable = result.unreadable
         directoryFileIDs = result.directoryFileIDs
+    }
+
+    private static func validLinks(in nodes: [Node]) -> Bool {
+        guard nodes[0].parent == noNode, nodes[0].isDirectory else { return false }
+        var remaining = nodes.count
+        var pending: [NodeID] = []
+        for root in nodes.indices where nodes[root].parent == noNode {
+            guard nodes[root].nextSibling == noNode else { return false }
+            pending.append(NodeID(root))
+            remaining -= 1
+            while let parent = pending.popLast() {
+                var child = nodes[Int(parent)].firstChild
+                guard child == noNode || nodes[Int(parent)].isDirectory else { return false }
+                while child != noNode {
+                    let node = nodes[Int(child)]
+                    guard remaining > 0, node.parent == parent else { return false }
+                    remaining -= 1
+                    if node.firstChild != noNode { pending.append(child) }
+                    child = node.nextSibling
+                }
+            }
+        }
+        return remaining == 0
     }
 
     private static let serializationMagic: UInt32 = 0x444D_5434

@@ -18,9 +18,9 @@ struct ChartModelTests {
     }
 
     @Test("builds proportional rel sizes, largest first")
-    func chartTreeProportions() {
+    func chartTreeProportions() throws {
         let tree = makeTree()
-        let root = ChartItem.build(
+        let root = try ChartItem.build(
             from: tree, at: FileTree.rootID, name: "/Volumes/T", path: "/Volumes/T"
         )
 
@@ -39,20 +39,20 @@ struct ChartModelTests {
     }
 
     @Test("drops items below the minimum visible fraction")
-    func chartTreeDropsNoise() {
+    func chartTreeDropsNoise() throws {
         var tree = FileTree(rootName: "/r")
         tree.addNode(name: "huge.bin", parent: FileTree.rootID, size: 1_000_000, isDirectory: false)
         tree.addNode(name: "dust.bin", parent: FileTree.rootID, size: 100, isDirectory: false)
         tree.rollUpDirectorySizes()
 
-        let root = ChartItem.build(from: tree, at: FileTree.rootID, name: "/r", path: "/r")
+        let root = try ChartItem.build(from: tree, at: FileTree.rootID, name: "/r", path: "/r")
         #expect(root.children.map(\.name) == ["huge.bin"])
     }
 
     @Test("rings layout: free space wedge shrinks used arc")
-    func ringsFreeSpace() {
+    func ringsFreeSpace() throws {
         let tree = makeTree()
-        let root = ChartItem.build(
+        let root = try ChartItem.build(
             from: tree, at: FileTree.rootID, name: "/Volumes/T", path: "/Volumes/T"
         )
         let layout = RingsChartLayout.layout(
@@ -65,7 +65,7 @@ struct ChartModelTests {
         if let big {
             #expect(abs(big.sweep - 0.3 * 2 * .pi) < 0.001)
         }
-        let free = layout.segments.first { $0.path == FreeSpaceInfo.sentinelPath }
+        let free = layout.segments.first { $0.path == StorageLocation.freeSpace.id }
         #expect(free != nil)
         if let free {
             #expect(free.depth == 1)
@@ -77,13 +77,13 @@ struct ChartModelTests {
 
         let plain = RingsChartLayout.layout(root: root, in: CGSize(width: 400, height: 400))
         #expect(plain.freeBytes == nil)
-        #expect(!plain.segments.contains { $0.path == FreeSpaceInfo.sentinelPath })
+        #expect(!plain.segments.contains { $0.path == StorageLocation.freeSpace.id })
     }
 
     @Test("rings layout: angles proportional and nested within parents")
-    func ringsGeometry() {
+    func ringsGeometry() throws {
         let tree = makeTree()
-        let root = ChartItem.build(
+        let root = try ChartItem.build(
             from: tree, at: FileTree.rootID, name: "/Volumes/T", path: "/Volumes/T"
         )
         let layout = RingsChartLayout.layout(root: root, in: CGSize(width: 400, height: 400))

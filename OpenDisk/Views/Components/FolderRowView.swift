@@ -11,9 +11,7 @@ enum FileColumns {
     static let kindMin: CGFloat = 56
 
     @MainActor
-    static func kindWidth(for items: [FolderItem], scale: ListScale) -> CGFloat {
-        var labels = Set<String>()
-        for item in items { labels.insert(FileKind.description(for: item)) }
+    static func kindWidth(for labels: Set<String>, scale: ListScale) -> CGFloat {
         let rowFont = NSFont.systemFont(ofSize: scale.fontSize)
         let headerFont = NSFont.systemFont(ofSize: scale.headerFontSize, weight: .medium)
         var widest = (String(localized: "Kind") as NSString).size(withAttributes: [.font: headerFont]).width
@@ -48,44 +46,8 @@ struct ListScale: Equatable {
 }
 
 extension EnvironmentValues {
+    @Entry var showsSizeBar = true
     @Entry var listScale = ListScale(level: ListScale.defaultLevel)
-}
-
-@MainActor
-enum FileKind {
-    private static var cache: [String: String] = [:]
-
-    static func description(for item: FolderItem) -> String {
-        if item.path == HiddenSpaceInfo.sentinelPath { return String(localized: "Purgeable") }
-        if item.path.hasPrefix("::") { return item.isDirectory ? String(localized: "Folder") : "—" }
-        let ext = (item.name as NSString).pathExtension.lowercased()
-        let key = (item.isDirectory ? "d:" : "f:") + ext
-        if let cached = cache[key] { return cached }
-        let resolved = resolve(ext: ext, isDirectory: item.isDirectory)
-        cache[key] = resolved
-        return resolved
-    }
-
-    static func isPackage(_ item: FolderItem) -> Bool {
-        guard item.isDirectory, !item.path.hasPrefix("::") else { return false }
-        let ext = (item.name as NSString).pathExtension
-        guard !ext.isEmpty,
-              let type = UTType(filenameExtension: ext, conformingTo: .directory)
-        else { return false }
-        return type.conforms(to: .package)
-    }
-
-    private static func resolve(ext: String, isDirectory: Bool) -> String {
-        guard !ext.isEmpty else { return isDirectory ? String(localized: "Folder") : String(localized: "Document") }
-        let type = isDirectory
-            ? UTType(filenameExtension: ext, conformingTo: .directory)
-            : UTType(filenameExtension: ext)
-        guard let type, !type.isDynamic, let description = type.localizedDescription else {
-            return isDirectory ? String(localized: "Folder") : String(localized: "Document")
-        }
-        if isDirectory && !type.conforms(to: .package) { return String(localized: "Folder") }
-        return description.prefix(1).uppercased() + description.dropFirst()
-    }
 }
 
 struct FolderRowView: View {
@@ -102,29 +64,31 @@ struct FolderRowView: View {
     let onSelect: () -> Void
     let onOpen: () -> Void
 
+    @Environment(CollectorDrag.self) private var drag
     @Environment(Collector.self) private var collector
     @Environment(FileMetadataStore.self) private var metadataStore
     @Environment(\.controlActiveState) private var controlActiveState
+    @Environment(\.showsSizeBar) private var showsSizeBar
     @Environment(\.listScale) private var scale
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.sidebarFolders) private var sidebarFolders
     @State private var resolvedIcon: NSImage?
 
-    private var isSynthetic: Bool { item.path.hasPrefix("::") }
+    private var isSynthetic: Bool { item.location.filePath == nil }
     private var fileURL: URL { URL(fileURLWithPath: item.path) }
     private var isEmphasized: Bool { isSelected && controlActiveState != .inactive }
     private var highContrast: Bool { contrast == .increased }
 
     var body: some View {
-        if isSynthetic && item.path != HiddenSpaceInfo.sentinelPath {
+        if isSynthetic && item.location != .purgeableSpace {
             row
         } else {
             row.fileDrag { _ in
                 dragFiles
             } onBegin: { _ in
-                collector.flagDraggedProtected(draggedProtectedReason)
+                drag.flagDraggedProtected(draggedProtectedReason)
             } onEnd: { _ in
-                collector.flagDraggedProtected(nil)
+                drag.flagDraggedProtected(nil)
             }
         }
     }
@@ -163,6 +127,7 @@ struct FolderRowView: View {
 
             HStack(spacing: 6) {
                 Text(item.name)
+                    .help(item.location.filePath ?? item.name)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(primaryStyle)
@@ -190,9 +155,11 @@ struct FolderRowView: View {
             .lineLimit(1)
             .frame(width: scale.scaled(FileColumns.size), alignment: .trailing)
 
-            sizeBar
-                .frame(width: scale.scaled(FileColumns.bar))
-                .accessibilityHidden(true)
+            if showsSizeBar {
+                sizeBar
+                    .frame(width: scale.scaled(FileColumns.bar))
+                    .accessibilityHidden(true)
+            }
 
             ForEach(columns) { column in
                 cell(for: column)
@@ -210,6 +177,7 @@ struct FolderRowView: View {
         .task(id: item.path) {
             guard !isSynthetic, FileIcon.cached(for: item.path) == nil else { return }
             await FileIcon.warm(item.path)
+            guard !Task.isCancelled else { return }
             resolvedIcon = FileIcon.cached(for: item.path)
         }
         .onTapGesture(count: 2, perform: onOpen)

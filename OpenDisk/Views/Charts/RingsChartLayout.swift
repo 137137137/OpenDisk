@@ -9,7 +9,8 @@ enum RingsChartLayout {
     static let padding: CGFloat = 10
 
     struct Segment: Equatable {
-        let path: String
+        let location: StorageLocation
+        var path: String { location.id }
         let name: String
         let size: Int64
         let kind: ChartItem.Kind
@@ -64,7 +65,7 @@ enum RingsChartLayout {
         )
         if free > 0 {
             segments.append(Segment(
-                path: FreeSpaceInfo.sentinelPath, name: FreeSpaceInfo.name,
+                location: .freeSpace, name: StorageLocation.freeSpace.displayName,
                 size: free, kind: .synthetic, depth: 1,
                 fractionOfRoot: Double(free) / total,
                 hasHiddenChildren: false,
@@ -90,7 +91,7 @@ enum RingsChartLayout {
 
         let innerRadius = CGFloat(item.depth) * thickness
         segments.append(Segment(
-            path: item.path, name: item.name, size: item.size,
+            location: StorageLocation(id: item.path), name: item.name, size: item.size,
             kind: item.kind, depth: item.depth,
             fractionOfRoot: item.fractionOfRoot,
             hasHiddenChildren: item.hasHiddenChildren,

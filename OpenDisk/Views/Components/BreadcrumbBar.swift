@@ -23,9 +23,10 @@ struct BreadcrumbBar: View {
             name: rootName, path: rootPath, isRoot: true, isLast: currentPath == rootPath
         )]
 
-        if currentPath.hasPrefix("::") {
+        let location = StorageLocation(id: currentPath)
+        if location.filePath == nil {
             result.append(PathComponent(
-                name: String(currentPath.dropFirst(2)),
+                name: location.displayName,
                 path: currentPath, isRoot: false, isLast: true
             ))
             return result

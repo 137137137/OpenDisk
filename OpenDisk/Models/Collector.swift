@@ -1,16 +1,16 @@
-import AppKit
 import Foundation
 import Observation
+import OSLog
 
 @MainActor
 @Observable
 final class Collector {
-    private(set) var items: [CollectedFile] = []
+    private(set) var revision = 0
+    private var targets: [FileDisposal.Target] = []
+    var items: [CollectedFile] { targets.map(\.file) }
+    var isDeleting: Bool { deletionProgress != nil }
     private(set) var blockedNotice: String?
     private var noticeTask: Task<Void, Never>?
-    private(set) var draggedProtectedReason: String?
-    private var dragNoticeTask: Task<Void, Never>?
-
     private(set) var deletionProgress: DeletionProgress?
 
     private var discovered: [String: [CollectedFile]] = [:]
@@ -25,57 +25,93 @@ final class Collector {
         var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }
     }
 
-    private(set) var draggingOut: [CollectedFile]?
-    @ObservationIgnored var keepZones: [String: CGRect] = [:]
-    private var dragOutTask: Task<Void, Never>?
-
     struct DeletionProgress: Equatable {
         var disposal: Disposal
         var currentName: String
         var completed: Int
         var total: Int
-        var freedBytes: Int64
+        var processedBytes: Int64
     }
 
-    enum Disposal: Sendable, Equatable { case delete, trash }
+    typealias Disposal = FileDisposal.Method
+    private let service: FileDisposal
 
-    typealias Trasher = @Sendable (URL) throws -> Void
-    private let trasher: Trasher
-
-    init(trasher: @escaping Trasher = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
-        self.trasher = trasher
+    init(
+        trasher: @escaping FileDisposal.Operation = FileDisposal().trash,
+        remover: @escaping FileDisposal.Operation = FileDisposal().remove
+    ) {
+        service = FileDisposal(trash: trasher, remove: remover)
     }
 
-    private var undoStack: [[CollectedFile]] = []
+    private var undoStack: [[FileDisposal.Target]] = []
     private static let maxUndo = 50
 
-    var canUndo: Bool { !undoStack.isEmpty }
+    var canUndo: Bool { !isDeleting && !undoStack.isEmpty }
 
-    var isEmpty: Bool { items.isEmpty }
-    var count: Int { items.count }
-    var totalBytes: Int64 { items.reduce(0) { $0 + $1.size } }
+    var isEmpty: Bool { targets.isEmpty }
+    var count: Int { targets.count }
+    var totalBytes: Int64 { targets.reduce(0) { $0 + $1.file.size } }
     var formattedTotal: String { ByteFormatter.formatFileSize(totalBytes) }
 
-    func add(_ files: [CollectedFile]) {
+    @discardableResult
+    func add(_ files: [CollectedFile]) -> Bool {
+        let previous = revision
         recordingUndo { files.forEach { appendOne($0) } }
-        lookUpRelatedFiles()
+        return revision != previous
     }
 
     func add(_ file: CollectedFile) { add([file]) }
 
-    private func appendOne(_ file: CollectedFile) {
-        guard !file.path.hasPrefix("::"),
-              (try? FileManager.default.attributesOfItem(atPath: file.path)) != nil,
-              !items.contains(where: { $0.path == file.path }) else { return }
+    func addDuplicates(in group: DuplicateGroup, keeping path: String) -> [CollectedFile] {
+        guard let copy = group.files.first(where: { $0.path == path })?.snapshot,
+              copy.path == path, copy.isCurrent,
+              !targets.contains(where: { $0.file.path == path || path.hasPrefix($0.file.path + "/") }) else {
+            flagBlocked(FileDisposal.Failure.changed.localizedDescription)
+            return []
+        }
+
+        var added: [CollectedFile] = []
+        recordingUndo {
+            for duplicate in group.files where duplicate.path != path {
+                guard let snapshot = duplicate.snapshot else { continue }
+                let file = CollectedFile(duplicate.folderItem)
+                let count = targets.count
+                appendOne(file, matching: snapshot, preserving: copy)
+                if targets.count > count { added.append(file) }
+            }
+        }
+        return added
+    }
+
+    private func appendOne(
+        _ file: CollectedFile, matching expected: FileSnapshot? = nil, preserving copy: FileSnapshot? = nil
+    ) {
+        guard file.location.filePath != nil, !contains(path: file.path) else { return }
         if let message = ProtectedPaths.message(for: file.path, name: file.name) {
             flagBlocked(message)
             return
         }
-        if items.contains(where: { $0.isDirectory && file.path.hasPrefix($0.path + "/") }) { return }
-        if file.isDirectory {
-            items.removeAll { $0.path.hasPrefix(file.path + "/") }
+        guard !targets.contains(where: { $0.file.isDirectory && file.path.hasPrefix($0.file.path + "/") }) else { return }
+        if targets.contains(where: { target in
+            guard let kept = target.preservedCopy?.path else { return false }
+            return kept == file.path || (file.isDirectory && kept.hasPrefix(file.path + "/"))
+        }) {
+            flagBlocked(FileDisposal.Failure.invalid.localizedDescription)
+            return
         }
-        items.append(file)
+        if isDeleting && file.isDirectory && targets.contains(where: { $0.file.path.hasPrefix(file.path + "/") }) {
+            return
+        }
+        do {
+            let target = try FileDisposal.Target(file, matching: expected, preserving: copy)
+            if file.isDirectory {
+                targets.removeAll { $0.file.path.hasPrefix(file.path + "/") }
+            }
+            targets.append(target)
+        } catch {
+            Diagnostics.files.error("Collection validation failed for \(file.path, privacy: .private), code \((error as NSError).code)")
+            if (error as? POSIXError)?.code != .ENOENT { flagBlocked(error.localizedDescription) }
+        }
     }
 
     private func flagBlocked(_ message: String) {
@@ -88,66 +124,36 @@ final class Collector {
         }
     }
 
-    func flagDraggedProtected(_ reason: String?) {
-        dragNoticeTask?.cancel()
-        draggedProtectedReason = reason
-        guard reason != nil else { return }
-        dragNoticeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled else { return }
-            self?.draggedProtectedReason = nil
-        }
-    }
-
-    func beginDragOut(_ files: [CollectedFile]) {
-        dragOutTask?.cancel()
-        draggingOut = files.filter { contains(path: $0.path) }
-    }
-
-    func endDragOut(operation: NSDragOperation) {
-        guard draggingOut != nil else { return }
-        guard operation.isEmpty else {
-            let pending = draggingOut
-            dragOutTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(2))
-                guard !Task.isCancelled, let self, self.draggingOut == pending else { return }
-                self.draggingOut = nil
-            }
-            return
-        }
-        resolveDragOut(droppedAt: nil)
-    }
-
-    func resolveDragOut(droppedAt location: CGPoint?) {
-        dragOutTask?.cancel()
-        guard let files = draggingOut else { return }
-        draggingOut = nil
-        if let location, keepZones.values.contains(where: { $0.contains(location) }) { return }
-        removeAll(Set(files.map(\.path)))
-    }
-
     func remove(_ file: CollectedFile) { removeAll([file.path]) }
 
-    func clear() { recordingUndo { items.removeAll() } }
+    func clear() {
+        guard !isDeleting else { return }
+        recordingUndo { targets.removeAll() }
+    }
 
-    private func removeAll(_ paths: Set<String>) {
+    func removeAll(_ paths: Set<String>) {
+        guard !isDeleting else { return }
         recordingUndo {
-            items.removeAll { paths.contains($0.path) || $0.relatedApp.map(paths.contains) == true }
+            targets.removeAll { paths.contains($0.file.path) || $0.file.relatedApp.map(paths.contains) == true }
         }
     }
 
     private func recordingUndo(_ change: () -> Void) {
-        let before = items
+        let before = targets
         change()
-        guard items != before else { return }
+        guard targets != before else { return }
+        refreshRelatedFiles()
+        revision &+= 1
+        guard !isDeleting else { return }
         undoStack.append(before)
         if undoStack.count > Self.maxUndo { undoStack.removeFirst() }
     }
 
     func undo() {
-        guard let previous = undoStack.popLast() else { return }
-        items = previous
-        lookUpRelatedFiles()
+        guard canUndo, let previous = undoStack.popLast() else { return }
+        targets = previous
+        revision &+= 1
+        refreshRelatedFiles()
     }
 
     var relatedSuggestions: [String: RelatedSuggestion] {
@@ -170,41 +176,40 @@ final class Collector {
     }
 
     func addRelatedFiles(for appPath: String) {
-        guard let suggestion = relatedSuggestions[appPath] else { return }
+        guard !isDeleting, let suggestion = relatedSuggestions[appPath] else { return }
         recordingUndo { suggestion.files.forEach(insertRelated) }
-    }
-
-    func runningAppNames() -> [String] {
-        items.filter(\.isApp).compactMap { app in
-            guard let id = RelatedFiles.bundleIdentifier(ofAppAt: app.path),
-                  let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).first
-            else { return nil }
-            return running.localizedName ?? (app.name as NSString).deletingPathExtension
-        }
     }
 
     var includesAppData: Bool { items.contains { $0.relatedKind?.mayHoldUserData == true } }
 
     private func insertRelated(_ file: CollectedFile) {
+        guard let app = file.relatedApp, !contains(path: file.path) else { return }
         appendOne(file)
-        guard let app = file.relatedApp, items.last?.path == file.path,
-              let appIndex = items.firstIndex(where: { $0.path == app }) else { return }
-        let added = items.removeLast()
+        guard targets.last?.file.path == file.path,
+              let appIndex = targets.firstIndex(where: { $0.file.path == app }) else { return }
+        let added = targets.removeLast()
         var index = appIndex + 1
-        while index < items.count, items[index].relatedApp == app { index += 1 }
-        items.insert(added, at: index)
+        while index < targets.count, targets[index].file.relatedApp == app { index += 1 }
+        targets.insert(added, at: index)
     }
 
-    private func lookUpRelatedFiles() {
-        for app in items where app.isApp && discovered[app.path] == nil && lookups[app.path] == nil {
+    private func refreshRelatedFiles() {
+        let apps = targets.lazy.map(\.file).filter(\.isApp)
+        let active = Set(apps.map(\.path))
+        for path in lookups.keys where !active.contains(path) {
+            lookups.removeValue(forKey: path)?.cancel()
+        }
+        discovered = discovered.filter { active.contains($0.key) }
+        restricted = restricted.filter { active.contains($0.key) }
+        for app in apps where discovered[app.path] == nil && lookups[app.path] == nil {
             let appPath = app.path
             lookups[appPath] = Task { [weak self] in
-                let discovery = await Task.detached(priority: .userInitiated) {
-                    RelatedFiles.discover(appAt: appPath)
-                }.value
-                guard let self else { return }
+                guard let discovery = try? await inBackground({ RelatedFiles.discover(appAt: appPath) }),
+                      let self, !Task.isCancelled else { return }
+                let files = await self.sizedFiles(for: discovery.candidates, appPath: appPath)
+                guard !Task.isCancelled else { return }
                 self.restricted[appPath] = discovery.restricted
-                self.discovered[appPath] = await self.sizedFiles(for: discovery.candidates, appPath: appPath)
+                self.discovered[appPath] = files
                 self.lookups[appPath] = nil
             }
         }
@@ -218,9 +223,7 @@ final class Collector {
         }
         let missing = candidates.map(\.path).filter { sizes[$0] == nil }
         if !missing.isEmpty {
-            let measured = await Task.detached(priority: .userInitiated) {
-                await RelatedFiles.measure(missing)
-            }.value
+            let measured = await RelatedFiles.measure(missing)
             sizes.merge(measured) { $1 }
         }
         return candidates.map { candidate in
@@ -235,54 +238,73 @@ final class Collector {
         }
     }
 
-    func contains(path: String) -> Bool { items.contains { $0.path == path } }
+    func contains(path: String) -> Bool { targets.contains { $0.file.path == path } }
 
-    var pathSet: Set<String> { Set(items.lazy.map(\.path)) }
+    var pathSet: Set<String> { Set(targets.lazy.map(\.file.path)) }
 
     struct Failure: Sendable { let path: String; let error: String }
     struct Result: Sendable {
         let disposal: Disposal
-        let freedBytes: Int64
-        let deletedCount: Int
+        let processedBytes: Int64
+        let processedCount: Int
         let failures: [Failure]
+
+        var removedBytes: Int64 { disposal == .delete ? processedBytes : 0 }
+        var trashedBytes: Int64 { disposal == .trash ? processedBytes : 0 }
     }
 
-    func deleteAll(_ disposal: Disposal = .delete) async -> Result {
-        let targets = items
-        let total = targets.count
-        var freed: Int64 = 0
-        var deleted = 0
-        var failures: [Failure] = []
+    private func cancelled(_ batch: ArraySlice<FileDisposal.Target>) -> [Failure] {
+        let message = CocoaError(.userCancelled).localizedDescription
+        return batch.map { Failure(path: $0.file.path, error: message) }
+    }
 
-        for (index, file) in targets.enumerated() {
+    func deleteAll(_ disposal: Disposal, confirmedAt revision: Int) async -> Result? {
+        guard revision == self.revision, !isDeleting, !isEmpty, !Task.isCancelled else { return nil }
+        return await deleteAll(disposal)
+    }
+
+    func deleteAll(_ disposal: Disposal) async -> Result {
+        guard !isDeleting else {
+            return Result(disposal: disposal, processedBytes: 0, processedCount: 0, failures: [])
+        }
+        if Task.isCancelled {
+            return Result(disposal: disposal, processedBytes: 0, processedCount: 0, failures: cancelled(targets[...]))
+        }
+        revision &+= 1
+        let batch = targets
+        undoStack.removeAll()
+        var processedBytes: Int64 = 0
+        var succeeded = Set<String>()
+        var failures: [Failure] = []
+        var changed = false
+        for (index, target) in batch.enumerated() {
+            guard !Task.isCancelled else {
+                failures += cancelled(batch[index...])
+                break
+            }
+            let file = target.file
             deletionProgress = DeletionProgress(
-                disposal: disposal, currentName: file.name, completed: index, total: total, freedBytes: freed
+                disposal: disposal, currentName: file.name, completed: index, total: batch.count,
+                processedBytes: processedBytes
             )
-            let trasher = self.trasher
-            let failure = await Task.detached(priority: .userInitiated) { () -> String? in
-                do {
-                    switch disposal {
-                    case .delete: try FileManager.default.removeItem(atPath: file.path)
-                    case .trash: try trasher(URL(fileURLWithPath: file.path))
-                    }
-                    return nil
-                } catch {
-                    return error.localizedDescription
-                }
-            }.value
-            if let failure {
-                failures.append(Failure(path: file.path, error: failure))
-            } else {
-                freed += file.size
-                deleted += 1
+            do {
+                try await service.dispose(target, using: disposal)
+                processedBytes += file.size
+                succeeded.insert(file.path)
+            } catch is CancellationError {
+                failures += cancelled(batch[index...])
+                break
+            } catch {
+                Diagnostics.files.error("Disposal failed for \(file.path, privacy: .private), code \((error as NSError).code)")
+                if case FileDisposal.Failure.changed = error { changed = true }
+                failures.append(Failure(path: file.path, error: error.localizedDescription))
             }
         }
 
-        let failed = Set(failures.map(\.path))
-        items.removeAll { !failed.contains($0.path) }
-        discovered = discovered.filter { failed.contains($0.key) }
+        targets.removeAll { succeeded.contains($0.file.path) }
+        refreshRelatedFiles()
         deletionProgress = nil
-        undoStack.removeAll()
-        return Result(disposal: disposal, freedBytes: freed, deletedCount: deleted, failures: failures)
+        if changed { flagBlocked(FileDisposal.Failure.changed.localizedDescription) }
+        return Result(disposal: disposal, processedBytes: processedBytes, processedCount: succeeded.count, failures: failures)
     }
 }

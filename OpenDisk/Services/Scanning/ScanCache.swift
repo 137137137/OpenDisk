@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import OSLog
 
 enum ScanCache {
     struct Header: Sendable {
@@ -16,10 +17,10 @@ enum ScanCache {
     private static let formatVersion: UInt32 = 4
 
     static func load(forRoot rootPath: String, exclusions: ScanExclusions = .none) -> Entry? {
-        guard let url = cacheFileURL(forRoot: rootPath, exclusions: exclusions),
-              let data = try? Data(contentsOf: url, options: .mappedIfSafe),
-              let parsed = parseHeader(data, forRoot: rootPath),
-              let tree = FileTree(serializedData: data[parsed.treeStart...]) else {
+        guard let data = readCache(rootPath, exclusions: exclusions),
+              let parsed = parseHeader(data, forRoot: rootPath) else { return nil }
+        guard let tree = FileTree(serializedData: data[parsed.treeStart...]) else {
+            Diagnostics.cache.notice("Invalid tree in cache for \(rootPath, privacy: .private)")
             return nil
         }
         return Entry(tree: tree, header: parsed.header)
@@ -28,10 +29,21 @@ enum ScanCache {
     static func peek(
         forRoot rootPath: String, exclusions: ScanExclusions = .none
     ) -> (header: Header, fileBytes: Int)? {
-        guard let url = cacheFileURL(forRoot: rootPath, exclusions: exclusions),
-              let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+        guard let data = readCache(rootPath, exclusions: exclusions),
               let parsed = parseHeader(data, forRoot: rootPath) else { return nil }
         return (parsed.header, data.count)
+    }
+
+    private static func readCache(_ path: String, exclusions: ScanExclusions) -> Data? {
+        guard let url = cacheFileURL(forRoot: path, exclusions: exclusions) else { return nil }
+        do {
+            return try Data(contentsOf: url, options: .mappedIfSafe)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        } catch {
+            Diagnostics.cache.error("Cache read failed for \(path, privacy: .private), code \((error as NSError).code)")
+            return nil
+        }
     }
 
     private static func parseHeader(
@@ -49,18 +61,22 @@ enum ScanCache {
 
         guard read(UInt32.self) == formatVersion,
               let eventID = read(UInt64.self),
-              let capturedAt = read(Double.self),
-              let fullScanSeconds = read(Double.self),
+              let capturedAt = read(Double.self), capturedAt.isFinite, capturedAt > 0,
+              let fullScanSeconds = read(Double.self), fullScanSeconds.isFinite, fullScanSeconds >= 0,
               let savedDevice = read(UInt64.self),
               let pathLength = read(UInt32.self),
-              offset + Int(pathLength) <= data.endIndex else { return nil }
+              offset + Int(pathLength) <= data.endIndex else {
+            Diagnostics.cache.debug("Invalid or obsolete cache header for \(rootPath, privacy: .private)")
+            return nil
+        }
 
-        let savedPath = String(decoding: data[offset..<(offset + Int(pathLength))], as: UTF8.self)
+        let savedPath = String(bytes: data[offset..<(offset + Int(pathLength))], encoding: .utf8)
         offset += Int(pathLength)
 
         guard savedPath == rootPath,
               let device = VolumeAttributes.deviceID(ofPath: rootPath),
               UInt64(bitPattern: Int64(device)) == savedDevice else {
+            Diagnostics.cache.notice("Cache root or device changed for \(rootPath, privacy: .private)")
             return nil
         }
         let header = Header(
@@ -76,7 +92,10 @@ enum ScanCache {
         exclusions: ScanExclusions = .none, header cacheHeader: Header
     ) {
         guard let url = cacheFileURL(forRoot: rootPath, exclusions: exclusions),
-              let device = VolumeAttributes.deviceID(ofPath: rootPath) else { return }
+              let device = VolumeAttributes.deviceID(ofPath: rootPath) else {
+            Diagnostics.cache.error("Unable to determine cache destination or device for \(rootPath, privacy: .private)")
+            return
+        }
 
         var header = Data()
         func append<T>(_ value: T) {
@@ -92,23 +111,26 @@ enum ScanCache {
         header.append(pathBytes)
 
         let directory = url.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(
-            at: directory, withIntermediateDirectories: true
-        )
         let temporary = directory.appendingPathComponent(UUID().uuidString + ".tmp")
-        guard FileManager.default.createFile(atPath: temporary.path, contents: nil) else { return }
-        guard let handle = try? FileHandle(forWritingTo: temporary) else {
-            try? FileManager.default.removeItem(at: temporary)
-            return
-        }
         do {
-            try handle.write(contentsOf: header)
-            try handle.write(contentsOf: tree.serializedData())
-            try handle.close()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            guard FileManager.default.createFile(atPath: temporary.path, contents: nil) else {
+                Diagnostics.cache.error("Could not create temporary cache for \(rootPath, privacy: .private)")
+                return
+            }
+            let handle = try FileHandle(forWritingTo: temporary)
+            do {
+                try handle.write(contentsOf: header)
+                try handle.write(contentsOf: tree.serializedData())
+                try handle.close()
+            } catch {
+                try? handle.close()
+                throw error
+            }
             _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
             prune(directory: directory, keeping: url)
         } catch {
-            try? handle.close()
+            Diagnostics.cache.error("Cache save failed for \(rootPath, privacy: .private), code \((error as NSError).code)")
             try? FileManager.default.removeItem(at: temporary)
         }
     }

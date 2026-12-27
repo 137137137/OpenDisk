@@ -51,7 +51,7 @@ struct DuplicatesView: View {
                             ForEach(groups) { group in
                                 groupHeader(group)
                                 ForEach(Array(group.files.enumerated()), id: \.element.id) { index, file in
-                                    let item = Self.item(for: file)
+                                    let item = file.folderItem
                                     FolderRowView(
                                         item: item,
                                         index: index,
@@ -81,13 +81,6 @@ struct DuplicatesView: View {
                 }
             }
         }
-    }
-
-    static func item(for file: DuplicateFile) -> FolderItem {
-        FolderItem(
-            name: file.name, path: file.path, size: file.allocatedSize,
-            isDirectory: false, itemCount: 0
-        )
     }
 
     private var minimumSizeText: String {

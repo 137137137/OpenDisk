@@ -52,12 +52,12 @@ enum FileIcon {
     }
 
     static func prewarm(_ paths: [String]) async {
-        await Task.detached(priority: .utility) {
+        try? await inBackground {
             for path in paths.prefix(800) {
                 if Task.isCancelled { return }
                 _ = icon(for: path)
             }
-        }.value
+        }
     }
 
     static func cached(for path: String) -> NSImage? {
@@ -65,9 +65,9 @@ enum FileIcon {
     }
 
     static func warm(_ path: String) async {
-        await Task.detached(priority: .utility) {
+        try? await inBackground {
             _ = icon(for: path)
-        }.value
+        }
     }
 
     nonisolated(unsafe) private static let typeCache: NSCache<NSString, NSImage> = {

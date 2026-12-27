@@ -104,6 +104,7 @@ final class ScanAccess {
         let resolved = await VolumeProbe.shared.run(
             "bookmark:" + root, timeout: VolumeProbe.timeout
         ) { Self.resolve(data) }
+        guard !Task.isCancelled else { return false }
         if accessing[root] != nil { return true }
         guard bookmarks[root] != nil, let url = resolved?.url,
               url.startAccessingSecurityScopedResource() else { return false }

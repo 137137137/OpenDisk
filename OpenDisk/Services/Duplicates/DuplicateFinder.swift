@@ -7,9 +7,13 @@ struct DuplicateFile: Identifiable, Hashable, Sendable {
     let path: String
     let allocatedSize: Int64
     var clone: CloneInfo? = nil
+    var snapshot: FileSnapshot? = nil
 
     var id: String { path }
     var name: String { (path as NSString).lastPathComponent }
+    var folderItem: FolderItem {
+        FolderItem(name: name, path: path, size: allocatedSize, isDirectory: false, itemCount: 0)
+    }
 }
 
 struct DuplicateGroup: Identifiable, Hashable, Sendable {
@@ -65,8 +69,10 @@ enum DuplicateFinder {
         var stack: [FileTree.NodeID] = [node]
         var visited = 0
         while let directory = stack.popLast(), visited <= tree.nodeCount {
+            guard !Task.isCancelled else { return [] }
             visited += 1
             for child in tree.children(of: directory) {
+                if child.isMultiple(of: 1024), Task.isCancelled { return [] }
                 let name = tree.name(of: child)
                 if name.hasPrefix(".") { continue }
                 if tree.isDirectory(child) {
@@ -177,8 +183,9 @@ enum DuplicateFinder {
         }
         tracker.finish()
 
-        return confirmed
-            .map(makeGroup)
+        try Task.checkCancellation()
+        return try confirmed
+            .compactMap(makeGroup)
             .filter { $0.reclaimableBytes > 0 }
             .sorted {
                 $0.reclaimableBytes == $1.reclaimableBytes
@@ -191,6 +198,13 @@ enum DuplicateFinder {
         let path: String
         let allocatedSize: Int64
         let logicalSize: Int64
+        let snapshot: FileSnapshot
+
+        func matches(_ descriptor: Int32) -> Bool {
+            var info = stat()
+            return fstat(descriptor, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) == 0
+                && FileSnapshot(path: path, info: info) == snapshot
+        }
     }
 
     private static func uniqueRegularFiles(_ candidates: [Candidate]) throws -> [StatedFile] {
@@ -209,7 +223,8 @@ enum DuplicateFinder {
             result.append(StatedFile(
                 path: candidate.path,
                 allocatedSize: Int64(info.st_blocks) * 512,
-                logicalSize: Int64(info.st_size)
+                logicalSize: Int64(info.st_size),
+                snapshot: FileSnapshot(path: candidate.path, info: info)
             ))
         }
         return result
@@ -244,9 +259,11 @@ enum DuplicateFinder {
 
     private static func sampleHash(of file: StatedFile, tracker: ProgressTracker) throws -> Data? {
         try withoutMaterializing { () -> Data? in
-            let fd = open(file.path, O_RDONLY | O_NOFOLLOW)
+            try Task.checkCancellation()
+            let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
             guard fd >= 0 else { return nil }
             defer { close(fd) }
+            guard file.matches(fd) else { return nil }
             var hasher = SHA256()
             let size = file.logicalSize
             let sample = sampleSize
@@ -271,6 +288,7 @@ enum DuplicateFinder {
                     tracker.add(Int64(count))
                 }
             }
+            guard file.matches(fd) else { return nil }
             return Data(hasher.finalize())
         }
     }
@@ -279,9 +297,11 @@ enum DuplicateFinder {
 
     private static func fullHash(of file: StatedFile, tracker: ProgressTracker) throws -> Data? {
         try withoutMaterializing { () -> Data? in
-            let fd = open(file.path, O_RDONLY | O_NOFOLLOW)
+            try Task.checkCancellation()
+            let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
             guard fd >= 0 else { return nil }
             defer { close(fd) }
+            guard file.matches(fd) else { return nil }
             _ = fcntl(fd, F_NOCACHE, 1)
             var hasher = SHA256()
             var buffer = [UInt8](repeating: 0, count: chunkSize)
@@ -298,6 +318,7 @@ enum DuplicateFinder {
                 tracker.add(Int64(count))
             }
             guard total == file.logicalSize else { return nil }
+            guard file.matches(fd) else { return nil }
             return Data(hasher.finalize())
         }
     }
@@ -319,15 +340,19 @@ enum DuplicateFinder {
         return try body()
     }
 
-    private static func makeGroup(_ files: [StatedFile]) -> DuplicateGroup {
-        let members = files.map { file in
-            DuplicateFile(
+    private static func makeGroup(_ files: [StatedFile]) throws -> DuplicateGroup? {
+        let members = try files.compactMap { file -> DuplicateFile? in
+            try Task.checkCancellation()
+            guard file.snapshot.isCurrent else { return nil }
+            return DuplicateFile(
                 path: file.path,
                 allocatedSize: file.allocatedSize,
-                clone: CloneInfo(path: file.path)
+                clone: CloneInfo(path: file.path),
+                snapshot: file.snapshot
             )
         }
-        return DuplicateGroup(id: files[0].path, logicalSize: files[0].logicalSize, files: members)
+        guard members.count > 1 else { return nil }
+        return DuplicateGroup(id: members[0].path, logicalSize: files[0].logicalSize, files: members)
     }
 }
 

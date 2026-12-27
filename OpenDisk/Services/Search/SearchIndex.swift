@@ -21,7 +21,17 @@ struct SearchIndex: Sendable {
         let base: UnsafeMutableBufferPointer<Element>
     }
 
-    init(tree: FileTree) {
+    static func build(tree: FileTree) async throws -> SearchIndex {
+        let cancellation = CancellationFlag()
+        return try await withTaskCancellationHandler {
+            try await inBackground { try SearchIndex(tree: tree, cancellation: cancellation) }
+        } onCancel: {
+            cancellation.cancel()
+        }
+    }
+
+    init(tree: FileTree, cancellation: CancellationFlag = CancellationFlag()) throws {
+        try Task.checkCancellation()
         let count = tree.nodeCount
         let chunkSize = 131_072
         let chunkCount = max(1, (count + chunkSize - 1) / chunkSize)
@@ -33,6 +43,7 @@ struct SearchIndex: Sendable {
                 let blobs = UncheckedSendableBuffer<[UInt8]>(base: blobsOut)
                 let allLengths = UncheckedSendableBuffer<[Int32]>(base: lengthsOut)
                 DispatchQueue.concurrentPerform(iterations: chunkCount) { chunk in
+                    guard !cancellation.isCancelled else { return }
                     let low = chunk * chunkSize
                     let high = min(count, low + chunkSize)
                     var local = [UInt8]()
@@ -40,6 +51,7 @@ struct SearchIndex: Sendable {
                     var lengths = [Int32]()
                     lengths.reserveCapacity(high - low)
                     for id in low..<high {
+                        if id.isMultiple(of: 4096), cancellation.isCancelled { return }
                         let start = local.count
                         Self.appendFolded(tree.name(of: FileTree.NodeID(id)), to: &local)
                         local.append(0)
@@ -51,30 +63,35 @@ struct SearchIndex: Sendable {
             }
         }
 
+        guard !cancellation.isCancelled else { throw CancellationError() }
         let totalBytes = chunkBlobs.reduce(0) { $0 + $1.count }
         var stitched = [UInt8]()
         stitched.reserveCapacity(totalBytes)
-        for chunkBlob in chunkBlobs {
-            stitched.append(contentsOf: chunkBlob)
+        for chunk in chunkBlobs.indices {
+            try Task.checkCancellation()
+            stitched.append(contentsOf: chunkBlobs[chunk])
+            chunkBlobs[chunk] = []
         }
 
         var offsets = [Int](repeating: 0, count: count + 1)
         var running = 0
         var nameIndex = 0
-        for lengths in chunkLengths {
-            for length in lengths {
+        for chunk in chunkLengths.indices {
+            try Task.checkCancellation()
+            for length in chunkLengths[chunk] {
                 offsets[nameIndex] = running
                 running += Int(length)
                 nameIndex += 1
             }
+            chunkLengths[chunk] = []
         }
         offsets[count] = running
 
         self.tree = tree
         self.blob = stitched
         self.offsets = offsets
-        self.reachable = tree.reachabilityBitmap()
-        (self.sizes, self.directoryFlags) = tree.sizeAndKindArrays()
+        self.reachable = try tree.reachabilityBitmap(checkCancellation: Task.checkCancellation)
+        (self.sizes, self.directoryFlags) = try tree.sizeAndKindArrays()
     }
 
     private static func fold(_ s: String) -> String {
@@ -116,6 +133,7 @@ struct SearchIndex: Sendable {
     }
 
     func search(query: String, scope: SearchScope) async -> Results {
+        guard !Task.isCancelled, !query.utf8.contains(0) else { return .empty }
         var tokens = Self.fold(query)
             .split(whereSeparator: \.isWhitespace)
             .map { Array($0.utf8) }

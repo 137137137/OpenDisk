@@ -56,6 +56,50 @@ struct FileTreeSerializationTests {
         blob.removeLast(8)
         #expect(FileTree(serializedData: blob) == nil)
     }
+
+    @Test("cycles, inconsistent parents and children of files invalidate a cache")
+    func invalidLinks() {
+        var tree = FileTree(rootName: "/")
+        let a = tree.addNode(name: "a", parent: 0, size: 0, isDirectory: true)
+        let b = tree.addNode(name: "b", parent: 0, size: 1, isDirectory: false)
+        var cycle = tree
+        cycle.link(b, under: 0)
+        #expect(FileTree(serializedData: cycle.serializedData()) == nil)
+        var mismatched = tree
+        mismatched.link(b, under: a)
+        #expect(FileTree(serializedData: mismatched.serializedData()) == nil)
+        tree.addNode(name: "child", parent: b, size: 1, isDirectory: false)
+        #expect(FileTree(serializedData: tree.serializedData()) == nil)
+
+        var detached = FileTree(rootName: "/")
+        let x = detached.appendUnlinked(name: "x", size: 0, isDirectory: true)
+        let y = detached.appendUnlinked(name: "y", size: 0, isDirectory: true)
+        detached.link(x, under: y)
+        #expect(FileTree(serializedData: detached.serializedData()) != nil)
+        detached.link(y, under: x)
+        #expect(FileTree(serializedData: detached.serializedData()) == nil)
+    }
+
+    @Test("each cached child name must be one valid path component", arguments: ["", ".", "..", "a/b", "a\0b"])
+    func invalidNames(_ name: String) {
+        var tree = FileTree(rootName: "/")
+        tree.addNode(name: name, parent: 0, size: 1, isDirectory: false)
+        #expect(FileTree(serializedData: tree.serializedData()) == nil)
+    }
+
+    @Test("damaged name data, trailing bytes and impossible sizes invalidate a cache")
+    func invalidData() {
+        var tree = FileTree(rootName: "/")
+        tree.addNode(name: "test", parent: 0, size: 1, isDirectory: false)
+        var data = tree.serializedData()
+        #expect(FileTree(serializedData: data + Data([1])) == nil)
+        if let range = data.range(of: Data("test".utf8)) {
+            data[range.lowerBound] = 0xff
+            #expect(FileTree(serializedData: data) == nil)
+        }
+        tree.addNode(name: "large", parent: 0, size: Int64.max, isDirectory: false)
+        #expect(FileTree(serializedData: tree.serializedData()) == nil)
+    }
 }
 
 @Suite("FileTree")
@@ -152,6 +196,16 @@ struct FileTreeTests {
 
         #expect(base.size(of: vm) == 1_024)
         #expect(base.size(of: FileTree.rootID) == 1_024)
+    }
+
+    @Test("rolling up a previously displayed tree does not double count files")
+    func repeatedRollUp() {
+        var tree = makeSampleTree()
+        tree.rollUpDirectorySizes()
+        let total = tree.size(of: FileTree.rootID)
+        tree.rollUpDirectorySizes()
+        #expect(total > 0)
+        #expect(tree.size(of: FileTree.rootID) == total)
     }
 
     @Test("unlinked and mutually-cyclic nodes neither hang nor count")

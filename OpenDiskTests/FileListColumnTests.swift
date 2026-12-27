@@ -68,6 +68,14 @@ struct FileListColumnTests {
         #expect(columnsThatFit(columns, in: widthForTwo) == [.kind, .modified])
     }
 
+    @Test("narrow lists preserve room for filenames and sizes at large text settings")
+    func scaledBar() {
+        let largest = ListScale(level: ListScale.fontSizes.count - 1)
+        #expect(FileListLayout.showsSizeBar(in: 340, scale: scale))
+        #expect(!FileListLayout.showsSizeBar(in: 340, scale: largest))
+        #expect(FileListLayout.showsSizeBar(in: 800, scale: largest))
+    }
+
     @Test("bigger text needs more room for the same columns")
     func scaledFit() {
         let largest = ListScale(level: ListScale.fontSizes.count - 1)

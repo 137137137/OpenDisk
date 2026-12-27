@@ -21,17 +21,17 @@ struct ReviewPromptTests {
     @Test func asksOnlyOncePerVersion() {
         let defaults = makeDefaults()
         let prompt = ReviewPrompt(defaults: defaults, version: "1.6.2")
-        #expect(prompt.recordCleanup(freedBytes: 2_000_000_000) == true)
-        #expect(prompt.recordCleanup(freedBytes: 2_000_000_000) == false)
+        #expect(prompt.recordCleanup(removedBytes: 2_000_000_000) == true)
+        #expect(prompt.recordCleanup(removedBytes: 2_000_000_000) == false)
         for _ in 0..<5 { #expect(prompt.recordCompletedScan() == false) }
         let nextVersion = ReviewPrompt(defaults: defaults, version: "1.7")
-        #expect(nextVersion.recordCleanup(freedBytes: 2_000_000_000) == true)
+        #expect(nextVersion.recordCleanup(removedBytes: 2_000_000_000) == true)
     }
 
     @Test func smallCleanupsDoNotAsk() {
         let prompt = ReviewPrompt(defaults: makeDefaults(), version: "1.6.2")
-        #expect(prompt.recordCleanup(freedBytes: 0) == false)
-        #expect(prompt.recordCleanup(freedBytes: ReviewPrompt.minimumFreedBytes - 1) == false)
-        #expect(prompt.recordCleanup(freedBytes: ReviewPrompt.minimumFreedBytes) == true)
+        #expect(prompt.recordCleanup(removedBytes: 0) == false)
+        #expect(prompt.recordCleanup(removedBytes: ReviewPrompt.minimumRemovedBytes - 1) == false)
+        #expect(prompt.recordCleanup(removedBytes: ReviewPrompt.minimumRemovedBytes) == true)
     }
 }

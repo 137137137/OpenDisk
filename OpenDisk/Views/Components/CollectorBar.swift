@@ -7,11 +7,13 @@ extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
 }
 
 struct CollectorBar: View {
+    @Environment(CollectorDrag.self) private var drag
     let collector: Collector
+    let availableHeight: CGFloat
     var isTargeted: Bool = false
-    var onDeleted: (Int64) -> Void
+    var onDeleted: (Collector.Result) -> Void
 
-    @State private var phase: Phase = .idle
+    @State private var confirmationRevision = 0
     @State private var footerHovered = false
     @State private var listHovered = false
     @State private var footerHeight: CGFloat = 0
@@ -26,6 +28,11 @@ struct CollectorBar: View {
 
     private enum Phase: Equatable { case idle, deleting, done }
 
+    private var phase: Phase {
+        if collector.isDeleting { return .deleting }
+        return lastResult == nil ? .idle : .done
+    }
+
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
     }
@@ -39,16 +46,16 @@ struct CollectorBar: View {
     }
 
     private var wantsList: Bool {
-        phase == .idle && !collector.isEmpty && collector.draggingOut == nil
+        phase == .idle && !collector.isEmpty && drag.draggingOut == nil
             && (footerHovered || listHovered || isTargeted || voiceOverEnabled)
     }
 
     private var collecting: Bool {
-        isTargeted && collector.draggingOut == nil
+        isTargeted && drag.draggingOut == nil
     }
 
     private var rejecting: Bool {
-        phase == .idle && collector.draggedProtectedReason != nil
+        phase == .idle && drag.draggedProtectedReason != nil
     }
 
     private var panelTransition: AnyTransition {
@@ -56,14 +63,14 @@ struct CollectorBar: View {
     }
 
     private var listHeight: CGFloat {
-        min(600, CGFloat(collector.count) * 30 + 16)
+        min(600, max(0, availableHeight - footerHeight - 28), CGFloat(collector.count) * 30 + 16)
     }
 
     var body: some View {
         footerBar
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .collectorDrop)
-            } action: { collector.keepZones["footer"] = $0 }
+            } action: { drag.keepZones["footer"] = $0 }
             .onHover { footerHovered = $0 }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
             .overlay(alignment: .bottom) {
@@ -71,8 +78,8 @@ struct CollectorBar: View {
                     listPanel
                         .onGeometryChange(for: CGRect.self) {
                             $0.frame(in: .collectorDrop)
-                        } action: { collector.keepZones["list"] = $0 }
-                        .onDisappear { collector.keepZones["list"] = nil }
+                        } action: { drag.keepZones["list"] = $0 }
+                        .onDisappear { drag.keepZones["list"] = nil }
                         .onHover { listHovered = $0 }
                         .offset(y: -(footerHeight + 8))
                         .transition(panelTransition)
@@ -85,10 +92,10 @@ struct CollectorBar: View {
                         .transition(panelTransition)
                 }
             }
-            .onChange(of: collector.draggingOut == nil) { _, idle in
+            .onChange(of: drag.draggingOut == nil) { _, idle in
                 if !idle { listHovered = false; footerHovered = false }
             }
-            .onChange(of: wantsList) { _, want in
+            .onChange(of: wantsList, initial: true) { _, want in
                 collapseTask?.cancel()
                 if want {
                     listVisible = true
@@ -101,18 +108,18 @@ struct CollectorBar: View {
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 10)
-            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.3), value: listVisible)
-            .animation(.unlessReducingMotion(.easeInOut(duration: 0.15), reduceMotion), value: collecting)
-            .animation(.unlessReducingMotion(.spring(duration: 0.3), reduceMotion), value: collector.count)
-            .animation(.unlessReducingMotion(.spring(duration: 0.3), reduceMotion), value: phase)
-            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.3), value: collector.blockedNotice)
-            .animation(.easeInOut(duration: 0.15), value: rejecting)
-            .animation(.unlessReducingMotion(.snappy(duration: 0.25), reduceMotion), value: collector.deletionProgress)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.22), value: listVisible)
+            .animation(.unlessReducingMotion(.easeOut(duration: 0.15), reduceMotion), value: collecting)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.22), value: collector.blockedNotice)
+            .animation(.easeOut(duration: 0.15), value: rejecting)
             .onChange(of: collector.blockedNotice) { _, notice in
                 if let notice { A11y.announce(notice) }
             }
             .sheet(item: $previewItem) { item in
                 QuickLookSheet(url: item.url)
+            }
+            .onChange(of: collector.revision) {
+                if confirmationRevision != collector.revision { showConfirm = false }
             }
             .confirmationDialog(
                 "Delete \(collector.count) items?",
@@ -120,10 +127,10 @@ struct CollectorBar: View {
                 titleVisibility: .visible
             ) {
                 Button("Delete \(collector.formattedTotal)", role: .destructive) {
-                    Task { await performDeletion(.delete) }
+                    performDeletion(.delete)
                 }
                 Button("Move to Trash") {
-                    Task { await performDeletion(.trash) }
+                    performDeletion(.trash)
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -159,7 +166,8 @@ struct CollectorBar: View {
             case .idle:
                 if collector.isEmpty { hintView } else { footerRow }
             case .deleting:  deletingView
-            case .done:      doneView
+            case .done:
+                if let lastResult { CollectorOutcome(result: lastResult) }
             }
         }
     }
@@ -168,7 +176,7 @@ struct CollectorBar: View {
         HStack(spacing: 8) {
             Image(systemName: "nosign")
                 .accessibilityHidden(true)
-            Text(collector.draggedProtectedReason ?? "This item can’t be deleted")
+            Text(drag.draggedProtectedReason ?? "This item can’t be deleted")
                 .lineLimit(3)
         }
         .font(.callout)
@@ -184,7 +192,6 @@ struct CollectorBar: View {
                 Text(collector.formattedTotal)
                     .font(.headline)
                     .monospacedDigit()
-                    .contentTransition(reduceMotion ? .opacity : .numericText())
                 Text("\(collector.count) items collected")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -192,16 +199,17 @@ struct CollectorBar: View {
             .accessibilityElement(children: .combine)
             .contentShape(Rectangle())
             .fileDrag({ _ in collector.items }, exportsFileURLs: false) { files in
-                collector.beginDragOut(files)
+                drag.beginDragOut(files, from: collector)
             } onEnd: { operation in
-                collector.endDragOut(operation: operation)
+                drag.endDragOut(operation: operation)
             }
             Spacer()
             DeleteButton {
-                runningApps = collector.runningAppNames()
+                runningApps = RelatedFiles.runningAppNames(in: collector.items)
+                confirmationRevision = collector.revision
                 showConfirm = true
             }
-            .disabled(collector.isEmpty)
+            .disabled(collector.isEmpty || collector.isDeleting)
         }
     }
 
@@ -225,19 +233,19 @@ struct CollectorBar: View {
                 ProgressView().controlSize(.small)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(deletingTitle)
+                        .help(deletingTitle)
                         .fontWeight(.medium)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     if let progress = collector.deletionProgress {
-                        let freed = Text(ByteFormatter.formatFileSize(progress.freedBytes))
+                        let amount = Text(ByteFormatter.formatFileSize(progress.processedBytes))
                             .fontWeight(.semibold)
                             .foregroundStyle(.primary)
-                        ((progress.disposal == .trash ? Text("Moved \(freed)") : Text("Freed \(freed)"))
+                        ((progress.disposal == .trash ? Text("Moved \(amount)") : Text("Deleted \(amount)"))
                             + Text(verbatim: " · ")
                             + Text("\(progress.completed) of \(progress.total)"))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
-                        .contentTransition(reduceMotion ? .opacity : .numericText())
                         .font(.caption)
                     }
                 }
@@ -262,28 +270,6 @@ struct CollectorBar: View {
         return toTrash ? String(localized: "Moving to the Trash…") : String(localized: "Deleting…")
     }
 
-    private var doneView: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .accessibilityHidden(true)
-            if let result = lastResult {
-                let freed = Text(ByteFormatter.formatFileSize(result.freedBytes))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-                (result.disposal == .trash ? Text("Moved \(freed) to the Trash") : Text("Freed \(freed)"))
-                    .foregroundStyle(.secondary)
-                if !result.failures.isEmpty {
-                    (Text(verbatim: " · ") + Text("\(result.failures.count) couldn't be removed"))
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            }
-            Spacer()
-        }
-        .font(.callout)
-    }
-
     private var listPanel: some View {
         PanelContainer {
             ScrollView {
@@ -304,7 +290,6 @@ struct CollectorBar: View {
             .frame(height: listHeight)
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityLabel(Text("Collected items"))
-            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.3), value: collector.relatedSuggestions)
             .panelBackground(in: shape)
         }
     }
@@ -313,7 +298,7 @@ struct CollectorBar: View {
         HStack(spacing: 8) {
             Image(systemName: "lock.fill")
                 .accessibilityHidden(true)
-            Text(text).lineLimit(2)
+            Text(text).fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)
         .fontWeight(.medium)
@@ -336,206 +321,59 @@ struct CollectorBar: View {
         return parts.joined(separator: "\n\n")
     }
 
-    private func completionAnnouncement(for result: Collector.Result) -> String {
-        let freed = ByteFormatter.formatFileSize(result.freedBytes)
-        var message = result.disposal == .trash
-            ? String(localized: "Moved \(freed) to the Trash")
-            : String(localized: "Freed \(freed)")
-        if !result.failures.isEmpty {
-            message += ". " + String(localized: "\(result.failures.count) couldn't be removed")
+    private func performDeletion(_ disposal: Collector.Disposal) {
+        let revision = confirmationRevision
+        Task {
+            guard let result = await collector.deleteAll(disposal, confirmedAt: revision) else { return }
+            lastResult = result
+            A11y.announce(CollectorOutcome(result: result).announcement)
+            if result.processedCount > 0 { onDeleted(result) }
+            try? await Task.sleep(for: .seconds(2))
+            lastResult = nil
         }
-        return message
-    }
-
-    private func performDeletion(_ disposal: Collector.Disposal) async {
-        phase = .deleting
-        let result = await collector.deleteAll(disposal)
-        lastResult = result
-        phase = .done
-        A11y.announce(completionAnnouncement(for: result))
-        onDeleted(result.freedBytes)
-        try? await Task.sleep(for: .seconds(2))
-        if phase == .done { phase = .idle }
     }
 }
 
-private struct RelatedFilesButton: View {
-    let suggestion: Collector.RelatedSuggestion
-    let action: () -> Void
+struct CollectorOutcome: View {
+    let result: Collector.Result
+
+    private var processed: String? {
+        guard result.processedCount > 0 else { return nil }
+        let amount = ByteFormatter.formatFileSize(result.processedBytes)
+        return result.disposal == .trash
+            ? String(localized: "Moved \(amount) to the Trash")
+            : String(localized: "Deleted \(amount)")
+    }
+
+    private var failure: String? {
+        guard !result.failures.isEmpty else { return nil }
+        return String(localized: "\(result.failures.count) couldn't be removed")
+    }
+
+    var announcement: String {
+        [processed, failure].compactMap { $0 }.joined(separator: ". ")
+    }
 
     var body: some View {
-        Button(action: action) {
-            Label {
-                Text(summary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-            } icon: {
-                Image(systemName: "plus.circle")
+        HStack(spacing: 8) {
+            Image(systemName: result.failures.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(result.failures.isEmpty ? Color.green : Color.orange)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                if let processed { Text(processed) }
+                if let failure { Text(failure).fontWeight(.medium) }
             }
-            .foregroundStyle(.tint)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.borderless)
-        .fixedSize()
-        .help(helpText)
-        .accessibilityLabel(Text("Add related app files: \(summary)"))
-    }
-
-    private var summary: String {
-        String(localized: "\(suggestion.files.count) items") + " · " + ByteFormatter.formatFileSize(suggestion.totalBytes)
-    }
-
-    private var helpText: String {
-        let kinds = Set(suggestion.files.compactMap(\.relatedKind))
-        let labels = ListFormatter.localizedString(byJoining: kinds.map(\.label).sorted())
-        var lines = [String(localized: "Adds app files from your Library: \(labels)")]
-        if suggestion.coveredCount > 0 {
-            lines.append(String(localized: "Items already inside a collected folder aren’t listed again."))
-        }
-        if !suggestion.restricted.isEmpty {
-            let paths = ListFormatter.localizedString(byJoining: suggestion.restricted)
-            lines.append(String(localized: "Needs administrator rights and was left out: \(paths)"))
-        }
-        return lines.joined(separator: "\n")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.callout)
+        .accessibilityElement(children: .combine)
     }
 }
 
 private struct PreviewItem: Identifiable {
     let id = UUID()
     let url: URL
-}
-
-private struct CollectedRow: View {
-    let file: CollectedFile
-    let collector: Collector
-    let suggestion: Collector.RelatedSuggestion?
-    let onRemove: () -> Void
-    let onPreview: () -> Void
-
-    @State private var resolvedIcon: NSImage?
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onRemove) {
-                Image(systemName: "xmark")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .help("Remove from Collector")
-            .accessibilityLabel(Text("Remove “\(file.name)” from Collector"))
-
-            Image(nsImage: resolvedIcon
-                ?? FileIcon.cached(for: file.path)
-                ?? FileIcon.typeIcon(
-                    forPathExtension: (file.name as NSString).pathExtension,
-                    isDirectory: file.isDirectory
-                ))
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 18, height: 18)
-                .accessibilityHidden(true)
-
-            if let kind = file.relatedKind {
-                HStack(spacing: 6) {
-                    Text(isGrouped ? kind.label : "\(appName) \(kind.label)")
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(RelatedFiles.location(of: file.path))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .foregroundStyle(.tertiary)
-                }
-                .help(relatedHelp(kind))
-            } else {
-                Text(file.name).lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            if let suggestion {
-                RelatedFilesButton(suggestion: suggestion) {
-                    collector.addRelatedFiles(for: file.path)
-                }
-                .transition(.opacity)
-            }
-
-            Text(file.formattedSize)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .fixedSize()
-        }
-        .padding(.vertical, 4)
-        .padding(.horizontal, 8)
-        .padding(.leading, isGrouped ? 20 : 0)
-        .contentShape(Rectangle())
-        .fileDrag({ _ in [file] }, exportsFileURLs: false) { files in
-            collector.beginDragOut(files)
-        } onEnd: { operation in
-            collector.endDragOut(operation: operation)
-        }
-        .hoverHighlight(cornerRadius: 10)
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: Text("Preview"), onPreview)
-        .accessibilityAction(named: Text("Show in Finder")) {
-            NSWorkspace.shared.activateFileViewerSelecting([file.url])
-        }
-        .task(id: file.path) {
-            guard FileIcon.cached(for: file.path) == nil else { return }
-            await FileIcon.warm(file.path)
-            resolvedIcon = FileIcon.cached(for: file.path)
-        }
-        .contextMenu {
-            Button(action: onPreview) {
-                Label("Preview", systemImage: "eye")
-            }
-            .keyboardShortcut(.space, modifiers: [])
-
-            Button {
-                NSWorkspace.shared.activateFileViewerSelecting([file.url])
-            } label: {
-                Label("Show in Finder", systemImage: "folder")
-            }
-
-            Button {
-                openInTerminal()
-            } label: {
-                Label("Open in Terminal", systemImage: "terminal")
-            }
-
-            Divider()
-
-            Button(role: .destructive, action: onRemove) {
-                Label("Remove “\(file.name)” from Collector", systemImage: "xmark.circle")
-            }
-            .keyboardShortcut(.delete, modifiers: .command)
-        }
-    }
-
-    private var isGrouped: Bool {
-        file.relatedApp.map(collector.contains(path:)) ?? false
-    }
-
-    private var appName: String {
-        (((file.relatedApp ?? "") as NSString).lastPathComponent as NSString).deletingPathExtension
-    }
-
-    private func relatedHelp(_ kind: RelatedFiles.Kind) -> String {
-        kind.mayHoldUserData
-            ? String(localized: "\(file.path)\nMay contain documents you created in \(appName).")
-            : file.path
-    }
-
-    private func openInTerminal() {
-        let directory = file.isDirectory
-            ? file.path
-            : (file.path as NSString).deletingLastPathComponent
-        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
-        NSWorkspace.shared.open(
-            [URL(fileURLWithPath: directory)],
-            withApplicationAt: terminal,
-            configuration: NSWorkspace.OpenConfiguration()
-        )
-    }
 }
 
 private struct QuickLookSheet: View {

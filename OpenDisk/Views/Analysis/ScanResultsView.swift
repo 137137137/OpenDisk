@@ -3,6 +3,8 @@ import SwiftUI
 struct ScanResultsView<Header: View>: View {
     let items: [FolderItem]
     let displayVersion: Int
+    let maxSize: Int64
+    let indices: [String: Int]
     var selectedPaths: Set<String> = []
     var focusedPath: String? = nil
     var columns: [FileListColumn] = []
@@ -12,23 +14,25 @@ struct ScanResultsView<Header: View>: View {
     let onSelect: (FolderItem) -> Void
     let onOpen: (FolderItem) -> Void
     @ViewBuilder let header: Header
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { proxy in
             scrollContent
                 .onAppear {
-                    guard let focusedPath, items.contains(where: { $0.path == focusedPath }) else { return }
+                    guard let focusedPath, indices[focusedPath] != nil else { return }
+                    proxy.scrollTo(focusedPath)
+                }
+                .onChange(of: displayVersion) { previous, _ in
+                    guard previous == -1, let focusedPath, indices[focusedPath] != nil else { return }
                     proxy.scrollTo(focusedPath)
                 }
                 .onChange(of: focusedPath) { _, path in
-                    guard let path, items.contains(where: { $0.path == path }) else { return }
+                    guard let path, indices[path] != nil else { return }
                     proxy.scrollTo(path)
                 }
         }
-        .animation(.unlessReducingMotion(.snappy(duration: 0.18), reduceMotion), value: displayVersion)
         .task(id: displayVersion) {
-            await FileIcon.prewarm(items.map(\.path))
+            await FileIcon.prewarm(items.prefix(800).compactMap(\.location.filePath))
         }
     }
 
@@ -70,13 +74,12 @@ struct ScanResultsView<Header: View>: View {
     }
 
     private var rows: some View {
-        let maxSize = items.map(\.size).max() ?? 0
-        return ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+        ForEach(items, id: \.id) { item in
             FolderRowView(
                 item: item,
-                index: index,
+                index: indices[item.path] ?? 0,
                 isSelected: selectedPaths.contains(item.path)
-                    || (item.path.hasPrefix("::") && focusedPath == item.path),
+                    || (item.location.filePath == nil && focusedPath == item.path),
                 columns: columns,
                 kindWidth: kindWidth,
                 selectionFiles: selectionFiles,

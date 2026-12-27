@@ -25,8 +25,8 @@ struct FileListSortTests {
     }
 
     @Test("starts sorted by size, largest first")
-    func defaultSort() {
-        let sorted = FileListSort().sorted([small, large, medium]) { _ in nil }
+    func defaultSort() throws {
+        let sorted = try FileListSort().sorted([small, large, medium]) { _ in nil }
         #expect(sorted.map(\.name) == ["a.zip", "c", "b.txt"])
     }
 
@@ -42,32 +42,50 @@ struct FileListSortTests {
     }
 
     @Test("dates sort newest first and items without a date go last")
-    func dates() {
+    func dates() throws {
         let modified = [
             small.path: Date(timeIntervalSince1970: 100),
             large.path: Date(timeIntervalSince1970: 300),
         ]
         var sort = FileListSort(field: .column(.modified), ascending: false)
-        let newestFirst = sort.sorted([medium, small, large], metadata: metadata(modified: modified))
+        let newestFirst = try sort.sorted([medium, small, large], metadata: metadata(modified: modified))
         #expect(newestFirst.map(\.name) == ["a.zip", "b.txt", "c"])
 
         sort.ascending = true
-        let oldestFirst = sort.sorted([medium, small, large], metadata: metadata(modified: modified))
+        let oldestFirst = try sort.sorted([medium, small, large], metadata: metadata(modified: modified))
         #expect(oldestFirst.map(\.name) == ["b.txt", "a.zip", "c"])
     }
 
     @Test("owners sort A to Z and items without an owner go last")
-    func owners() {
+    func owners() throws {
         let owners = [small.path: "root", large.path: "alice"]
         var sort = FileListSort()
         sort.select(.column(.owner))
         #expect(sort.ascending)
-        let aToZ = sort.sorted([medium, small, large], metadata: metadata(owners: owners))
+        let aToZ = try sort.sorted([medium, small, large], metadata: metadata(owners: owners))
         #expect(aToZ.map(\.name) == ["a.zip", "b.txt", "c"])
 
         sort.select(.column(.owner))
-        let zToA = sort.sorted([medium, small, large], metadata: metadata(owners: owners))
+        let zToA = try sort.sorted([medium, small, large], metadata: metadata(owners: owners))
         #expect(zToA.map(\.name) == ["b.txt", "a.zip", "c"])
+    }
+
+    @Test("cancelling a metadata sort stops reading keys", arguments: [FileListColumn.owner, .modified])
+    func cancelledMetadataSort(_ column: FileListColumn) async {
+        let items = [small, medium, large]
+        let task = Task {
+            var reads = 0
+            let sort = FileListSort(field: .column(column))
+            #expect(throws: CancellationError.self) {
+                try sort.sorted(items) { _ in
+                    reads += 1
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return nil
+                }
+            }
+            #expect(reads == 1)
+        }
+        await task.value
     }
 
     @Test("sorting by a hidden column falls back to size")

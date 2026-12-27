@@ -31,24 +31,24 @@ struct FileListSort: Equatable {
         return FileListSort()
     }
 
-    @MainActor
     func sorted(
         _ items: [FolderItem],
         metadata: (String) -> FileMetadata?
-    ) -> [FolderItem] {
+    ) throws -> [FolderItem] {
         switch field {
         case .name:
-            return items.sorted { ordered($0.name.localizedStandardCompare($1.name)) }
+            return try items.sortedCheckingCancellation { ordered($0.name.localizedStandardCompare($1.name)) }
         case .size:
-            return items.sorted { ascending ? $0.size < $1.size : $0.size > $1.size }
+            return try items.sortedCheckingCancellation { ascending ? $0.size < $1.size : $0.size > $1.size }
         case .column(.kind):
-            return items.sorted {
-                ordered(FileKind.description(for: $0).localizedStandardCompare(FileKind.description(for: $1)))
+            let kinds = try sortKeys(for: items) { FileKind.description(for: $0) }
+            return try items.sortedCheckingCancellation {
+                ordered((kinds[$0.path] ?? "").localizedStandardCompare(kinds[$1.path] ?? ""))
             }
         case .column(.owner):
-            return sortedByOwner(items, metadata: metadata)
+            return try sortedByOwner(items, metadata: metadata)
         case .column(let column):
-            return sortedByDate(items, column: column, metadata: metadata)
+            return try sortedByDate(items, column: column, metadata: metadata)
         }
     }
 
@@ -56,16 +56,22 @@ struct FileListSort: Equatable {
         ascending ? result == .orderedAscending : result == .orderedDescending
     }
 
+    private func sortKeys<Value>(for items: [FolderItem], value: (FolderItem) -> Value?) throws -> [String: Value] {
+        var keys = [String: Value](minimumCapacity: items.count)
+        for item in items {
+            try Task.checkCancellation()
+            keys[item.path] = value(item)
+        }
+        return keys
+    }
+
     private func sortedByOwner(
         _ items: [FolderItem],
         metadata: (String) -> FileMetadata?
-    ) -> [FolderItem] {
-        let owners = Dictionary(
-            items.map { ($0.path, metadata($0.path)?.ownerName) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        return items.sorted { lhs, rhs in
-            switch (owners[lhs.path] ?? nil, owners[rhs.path] ?? nil) {
+    ) throws -> [FolderItem] {
+        let owners = try sortKeys(for: items) { metadata($0.path)?.ownerName }
+        return try items.sortedCheckingCancellation { lhs, rhs in
+            switch (owners[lhs.path], owners[rhs.path]) {
             case let (left?, right?) where left != right: ordered(left.localizedStandardCompare(right))
             case (.some, nil): true
             case (nil, .some): false
@@ -78,13 +84,10 @@ struct FileListSort: Equatable {
         _ items: [FolderItem],
         column: FileListColumn,
         metadata: (String) -> FileMetadata?
-    ) -> [FolderItem] {
-        let dates = Dictionary(
-            items.map { ($0.path, metadata($0.path)?.date(for: column)) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        return items.sorted { lhs, rhs in
-            switch (dates[lhs.path] ?? nil, dates[rhs.path] ?? nil) {
+    ) throws -> [FolderItem] {
+        let dates = try sortKeys(for: items) { metadata($0.path)?.date(for: column) }
+        return try items.sortedCheckingCancellation { lhs, rhs in
+            switch (dates[lhs.path], dates[rhs.path]) {
             case let (left?, right?): ascending ? left < right : left > right
             case (.some, nil): true
             case (nil, .some): false

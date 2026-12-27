@@ -17,8 +17,8 @@ struct SearchIndexTests {
     }
 
     @Test("case-insensitive name match, largest first, with real paths")
-    func basicMatch() async {
-        let index = SearchIndex(tree: makeTree())
+    func basicMatch() async throws {
+        let index = try SearchIndex(tree: makeTree())
         let results = await index.search(query: "rEpOrT", scope: .all)
         #expect(results.totalMatches == 2)
         #expect(results.items.map(\.name) == ["Report Final.pdf", "report-old.PDF"])
@@ -26,9 +26,16 @@ struct SearchIndexTests {
         #expect(results.items.first?.size == 900)
     }
 
+    @Test("a query cannot match the boundary between two filenames")
+    func filenameBoundary() async throws {
+        let index = try SearchIndex(tree: makeTree())
+        let results = await index.search(query: "Caches\0movie", scope: .all)
+        #expect(results.totalMatches == 0)
+    }
+
     @Test("scope narrows to folders or files")
-    func scopes() async {
-        let index = SearchIndex(tree: makeTree())
+    func scopes() async throws {
+        let index = try SearchIndex(tree: makeTree())
         let folders = await index.search(query: "d", scope: .folders)
         #expect(Set(folders.items.map(\.name)) == ["Documents", "drafts"])
         let allDirectories = folders.items.allSatisfy(\.isDirectory)
@@ -41,36 +48,36 @@ struct SearchIndexTests {
     }
 
     @Test("multiple tokens AND together")
-    func multiToken() async {
-        let index = SearchIndex(tree: makeTree())
+    func multiToken() async throws {
+        let index = try SearchIndex(tree: makeTree())
         let results = await index.search(query: "report old", scope: .all)
         #expect(results.items.map(\.name) == ["report-old.PDF"])
     }
 
     @Test("decomposed (NFD) names match precomposed (NFC) queries")
-    func unicodeNormalization() async {
+    func unicodeNormalization() async throws {
         var tree = FileTree(rootName: "/")
         tree.addNode(
             name: "cafe\u{0301}.txt", parent: FileTree.rootID, size: 10, isDirectory: false
         )
         tree.rollUpDirectorySizes()
-        let index = SearchIndex(tree: tree)
+        let index = try SearchIndex(tree: tree)
         let results = await index.search(query: "Café", scope: .all)
         #expect(results.totalMatches == 1)
     }
 
     @Test("unlinked garbage nodes never match")
-    func garbageExcluded() async {
+    func garbageExcluded() async throws {
         var tree = makeTree()
         tree.removeChild(named: "Documents", of: FileTree.rootID)
-        let index = SearchIndex(tree: tree)
+        let index = try SearchIndex(tree: tree)
         let results = await index.search(query: "report", scope: .all)
         #expect(results.totalMatches == 0)
     }
 
     @Test("root node's path-name never matches; blank queries return nothing")
-    func rootAndBlankExcluded() async {
-        let index = SearchIndex(tree: makeTree())
+    func rootAndBlankExcluded() async throws {
+        let index = try SearchIndex(tree: makeTree())
         let root = await index.search(query: "Volumes", scope: .all)
         #expect(root.totalMatches == 0)
         let blank = await index.search(query: "   ", scope: .all)
@@ -79,7 +86,7 @@ struct SearchIndexTests {
     }
 
     @Test("results cap at the display limit but report the true total")
-    func resultLimit() async {
+    func resultLimit() async throws {
         var tree = FileTree(rootName: "/")
         for i in 0..<(SearchIndex.resultLimit + 50) {
             tree.addNode(
@@ -88,7 +95,7 @@ struct SearchIndexTests {
             )
         }
         tree.rollUpDirectorySizes()
-        let index = SearchIndex(tree: tree)
+        let index = try SearchIndex(tree: tree)
         let results = await index.search(query: "chunk", scope: .all)
         #expect(results.totalMatches == SearchIndex.resultLimit + 50)
         #expect(results.items.count == SearchIndex.resultLimit)

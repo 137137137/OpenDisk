@@ -296,6 +296,8 @@ struct DiskAnalyzerTests {
         #expect(analyzer.rootItems.map(\.name) == ["Stuff", "file.bin"])
         #expect(analyzer.rootItems.first?.sizeIsKnown == false)
         #expect(analyzer.rootItems.last?.sizeIsKnown == true)
+        #expect(analyzer.displayedTotalBytes == analyzer.rootItems.last?.size)
+        #expect(analyzer.completionVersion == 0)
 
         scanner.release()
         await scanCompleted
@@ -310,20 +312,23 @@ struct DiskAnalyzerTests {
         await analyzer.scanDirectory("/Volumes/Test")
 
         analyzer.updateSearch(query: "REPORT", scope: .all)
-        await waitUntil { !analyzer.searchResults.isEmpty }
+        await waitUntil { !analyzer.search.results.items.isEmpty }
 
-        #expect(analyzer.searchResults.map(\.name) == ["report.pdf"])
-        #expect(analyzer.searchResults.first?.path == "/Volumes/Test/Documents/report.pdf")
-        #expect(analyzer.searchResultsArePartial == false)
-        #expect(analyzer.isSearchRunning == false)
+        #expect(analyzer.search.results.items.map(\.name) == ["report.pdf"])
+        #expect(analyzer.search.results.items.first?.path == "/Volumes/Test/Documents/report.pdf")
+        #expect(analyzer.search.resultsArePartial == false)
+        #expect(analyzer.search.isRunning == false)
 
+        let previousVersion = analyzer.search.version
         analyzer.updateSearch(query: "tiny", scope: .all)
-        await waitUntil { analyzer.searchResults.first?.name == "tiny.txt" }
-        #expect(analyzer.searchTotalMatches == 1)
+        #expect(analyzer.search.version != previousVersion)
+        #expect(analyzer.search.results.items.isEmpty)
+        await waitUntil { analyzer.search.results.items.first?.name == "tiny.txt" }
+        #expect(analyzer.search.results.totalMatches == 1)
 
         analyzer.updateSearch(query: "", scope: .all)
-        #expect(analyzer.searchResults.isEmpty)
-        #expect(analyzer.searchTotalMatches == 0)
+        #expect(analyzer.search.results.items.isEmpty)
+        #expect(analyzer.search.results.totalMatches == 0)
     }
 
     @Test("mid-scan search answers from the partial tree, then refines")
@@ -341,20 +346,20 @@ struct DiskAnalyzerTests {
         await waitUntil { !analyzer.rootItems.isEmpty }
 
         analyzer.updateSearch(query: "movie", scope: .all)
-        await waitUntil { !analyzer.searchResults.isEmpty }
-        #expect(analyzer.searchResultsArePartial)
-        #expect(analyzer.searchResults.first?.size == 900_000)
+        await waitUntil { !analyzer.search.results.items.isEmpty }
+        #expect(analyzer.search.resultsArePartial)
+        #expect(analyzer.search.results.items.first?.size == 900_000)
 
         analyzer.updateSearch(query: "report", scope: .files)
-        await waitUntil { analyzer.isSearchRunning == false }
-        #expect(analyzer.searchResults.isEmpty)
+        await waitUntil { analyzer.search.isRunning == false }
+        #expect(analyzer.search.results.items.isEmpty)
 
         scanner.release()
         await scanCompleted
 
-        await waitUntil { !analyzer.searchResults.isEmpty }
-        #expect(analyzer.searchResults.map(\.name) == ["report.pdf"])
-        #expect(analyzer.searchResultsArePartial == false)
+        await waitUntil { !analyzer.search.results.items.isEmpty }
+        #expect(analyzer.search.results.items.map(\.name) == ["report.pdf"])
+        #expect(analyzer.search.resultsArePartial == false)
     }
 
     @Test("a location that doesn't answer shows an error instead of scanning")
@@ -431,5 +436,172 @@ struct DiskAnalyzerTests {
         #expect(analyzer.unavailability == nil)
         #expect(analyzer.isCheckingAvailability == false)
         #expect(slow.scanCount == 1)
+    }
+
+    @Test("cancellation without a replacement scan invalidates an outstanding availability check")
+    func cancelDuringAvailability() async throws {
+        let root = "/Volumes/Test"
+        let scanner = AvailabilityScanner(result: Self.makeResult(rootPath: root), availability: .available, holdsCheck: true)
+        let analyzer = DiskAnalyzer(scanner: scanner)
+        let request = analyzer.startScan(root)
+        await waitUntil { scanner.heldChecks == 1 }
+        try #require(scanner.heldChecks == 1)
+
+        analyzer.cancelCurrentScan()
+        #expect(!analyzer.isCheckingAvailability)
+        #expect(analyzer.scan.state == .cancelled)
+        scanner.releaseChecks()
+        await request.value
+
+        #expect(scanner.scanCount == 0)
+        #expect(analyzer.rootItems.isEmpty)
+        #expect(analyzer.completionVersion == 0)
+    }
+
+    @Test("cancellation while resolving a bookmark cannot begin a scan")
+    func cancelDuringAccess() async {
+        let root = "/Volumes/Test"
+        let scanner = AvailabilityScanner(result: Self.makeResult(rootPath: root), availability: .available)
+        let analyzer = DiskAnalyzer(scanner: scanner)
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        let request = analyzer.startScan(root) {
+            started.continuation.finish()
+            for await _ in release.stream {}
+            return true
+        }
+        for await _ in started.stream {}
+        analyzer.cancelCurrentScan()
+        release.continuation.finish()
+        await request.value
+        #expect(scanner.scanCount == 0)
+        #expect(analyzer.scan.state == .cancelled)
+        #expect(analyzer.completionVersion == 0)
+    }
+
+    @Test("a failed grant stops the scan and clears previous results")
+    func deniedGrant() async {
+        let root = "/Volumes/Test"
+        let scanner = AvailabilityScanner(result: Self.makeResult(rootPath: root), availability: .available)
+        let analyzer = DiskAnalyzer(scanner: scanner)
+        await analyzer.scanDirectory(root)
+        await analyzer.startScan(root) { false }.value
+        #expect(scanner.scanCount == 1)
+        #expect(analyzer.unavailability == .unavailable(errno: EACCES))
+        #expect(analyzer.rootItems.isEmpty)
+        #expect(!analyzer.canFindDuplicates)
+    }
+
+    @Test("cancelling an active scan never publishes a successful completion")
+    func cancelDuringTraversal() async {
+        let root = "/Volumes/Test"
+        let scanner = GatedScanner(partial: nil, final: Self.makeResult(rootPath: root))
+        let analyzer = DiskAnalyzer(scanner: scanner)
+        let request = analyzer.startScan(root)
+        await waitUntil { analyzer.isScanning }
+        #expect(analyzer.isScanning)
+        analyzer.cancelCurrentScan()
+        #expect(!analyzer.isScanning)
+        #expect(analyzer.scan.startDate == nil)
+        scanner.release()
+        await request.value
+        #expect(analyzer.scan.state == .cancelled)
+        #expect(analyzer.completionVersion == 0)
+    }
+
+    @Test("the caller can cancel a request before the volume responds")
+    func parentTaskCancellation() async throws {
+        let root = "/Volumes/Test"
+        let scanner = AvailabilityScanner(result: Self.makeResult(rootPath: root), availability: .available, holdsCheck: true)
+        let analyzer = DiskAnalyzer(scanner: scanner)
+        let parent = Task { await analyzer.scanDirectory(root) }
+        await waitUntil { scanner.heldChecks == 1 }
+        try #require(scanner.heldChecks == 1)
+        parent.cancel()
+        scanner.releaseChecks()
+        await parent.value
+        #expect(analyzer.scan.state == .cancelled)
+        #expect(scanner.scanCount == 0)
+        #expect(analyzer.completionVersion == 0)
+    }
+
+    @Test("the cache breakdown stays selected and refreshes from the final snapshot")
+    func refreshCacheBreakdown() async throws {
+        let cache = try #require(CleanableCacheCatalog.locations.first)
+        let root = (cache.path as NSString).deletingLastPathComponent
+        func makeTree(_ bytes: Int64) -> FileTree {
+            var tree = FileTree(rootName: root)
+            let directory = tree.addNode(
+                name: (cache.path as NSString).lastPathComponent, parent: FileTree.rootID, size: 0, isDirectory: true
+            )
+            tree.addNode(name: "sample", parent: directory, size: bytes, isDirectory: false)
+            tree.rollUpDirectorySizes()
+            return tree
+        }
+        let scanner = GatedScanner(partial: makeTree(4096), final: ScanResult(rootPath: root, tree: makeTree(8192)))
+        let analyzer = DiskAnalyzer(scanner: scanner, skeleton: { _ in nil })
+        let scan = analyzer.startScan(root)
+        await waitUntil { !analyzer.cacheEntries.isEmpty }
+        #expect(!analyzer.navigateToPath(StorageLocation.freeSpace.id))
+        #expect(analyzer.navigateToPath(StorageLocation.purgeableSpace.id))
+        #expect(analyzer.displayedTotalBytes == 4096)
+        scanner.release()
+        await scan.value
+        #expect(analyzer.currentLocation == .purgeableSpace)
+        #expect(analyzer.displayedTotalBytes == 8192)
+        #expect(analyzer.chartRoot?.size == 8192)
+        #expect(analyzer.rootItems.map(\.path) == [cache.path])
+        #expect(analyzer.completionVersion == 1)
+    }
+
+    @Test("when a folder vanishes during a scan, navigation returns to the final root")
+    func vanishedDirectory() async throws {
+        let root = "/Volumes/Test"
+        var partial = FileTree(rootName: root)
+        let dir = partial.addNode(name: "Removed", parent: 0, size: 0, isDirectory: true)
+        for i in 0..<2000 {
+            partial.addNode(name: "data\(i)", parent: dir, size: 2048, isDirectory: false)
+        }
+        partial.rollUpDirectorySizes()
+        let scanner = GatedScanner(partial: partial, final: Self.makeResult(rootPath: root))
+        let analyzer = DiskAnalyzer(scanner: scanner, skeleton: { _ in nil })
+        let scan = analyzer.startScan(root)
+        await waitUntil { !analyzer.rootItems.isEmpty }
+        let navigated = analyzer.navigateToPath(root + "/Removed")
+        scanner.release()
+        await scan.value
+        await waitUntil { !analyzer.isPreparingDirectory && analyzer.chartRoot?.path == root }
+        #expect(navigated)
+        #expect(analyzer.currentPath == root)
+        #expect(analyzer.rootItems.map(\.name) == ["movie.mov", "Documents"])
+        #expect(analyzer.completionVersion == 1)
+    }
+
+    @Test("large directories prepare asynchronously and superseded listings never replace the active path")
+    func asynchronousNavigation() async throws {
+        let root = "/Volumes/Test"
+        var tree = FileTree(rootName: root)
+        let large = tree.addNode(name: "Large", parent: FileTree.rootID, size: 0, isDirectory: true)
+        for i in 0..<10_000 {
+            tree.addNode(name: "image\((i * 7919) % 10_000)", parent: large, size: 4096, isDirectory: false)
+        }
+        tree.rollUpDirectorySizes()
+        let analyzer = DiskAnalyzer(scanner: FakeScanner(result: ScanResult(rootPath: root, tree: tree)))
+        await analyzer.scanDirectory(root)
+        try #require(analyzer.rootItems.first?.itemCount == 10_000)
+
+        #expect(analyzer.navigateToPath(root + "/Large"))
+        #expect(analyzer.isPreparingDirectory)
+        #expect(analyzer.navigateToPath(root))
+        await waitUntil { !analyzer.isPreparingDirectory && analyzer.chartRoot?.path == root }
+        #expect(analyzer.currentPath == root)
+        #expect(analyzer.rootItems.map(\.name) == ["Large"])
+
+        #expect(analyzer.navigateToPath(root + "/Large"))
+        await waitUntil { !analyzer.isPreparingDirectory }
+        #expect(analyzer.rootItems.count == 10_000)
+        #expect(analyzer.rootItems.first?.name == "image0")
+        #expect(analyzer.rootItems.last?.name == "image9999")
+        #expect(analyzer.completionVersion == 1)
     }
 }

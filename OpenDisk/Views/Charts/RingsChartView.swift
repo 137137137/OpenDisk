@@ -6,6 +6,7 @@ struct RingsChartView: View {
     let onSelectDirectory: (String) -> Void
     let onSelectCenter: () -> Void
 
+    @Environment(CollectorDrag.self) private var drag
     @Environment(Collector.self) private var collector
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -58,9 +59,9 @@ struct RingsChartView: View {
                 let point = CGPoint(x: location.x / scale, y: location.y / scale)
                 return draggableSegment(at: point).map { [collectedFile(for: $0)] } ?? []
             } onBegin: { files in
-                collector.flagDraggedProtected(protectedReason(for: files))
+                drag.flagDraggedProtected(protectedReason(for: files))
             } onEnd: { _ in
-                collector.flagDraggedProtected(nil)
+                drag.flagDraggedProtected(nil)
             }
             .contextMenu {
                 if let segment = draggableSegment {
@@ -135,7 +136,7 @@ struct RingsChartView: View {
     }
 
     private func isDraggable(_ segment: RingsChartLayout.Segment) -> Bool {
-        segment.depth >= 1 && (segment.kind == .directory || segment.kind == .file)
+        segment.depth >= 1 && segment.location.filePath != nil && segment.kind != .synthetic
     }
 
     private func collectedFile(for segment: RingsChartLayout.Segment) -> CollectedFile {
@@ -202,7 +203,7 @@ private enum ChartDrawing {
     ) {
         let border = GraphicsContext.Shading.color(.black.opacity(highContrast ? 0.7 : 0.35))
         let borderWidth = RingsChartLayout.borderWidth * (highContrast ? 1.5 : 1)
-        let isFreeSpace = segment.path == FreeSpaceInfo.sentinelPath
+        let isFreeSpace = segment.location == .freeSpace
         let rgb = isFreeSpace
             ? (highlighted ? ChartPalette.freeSpaceHighlighted : ChartPalette.freeSpace)
             : ChartPalette.fill(

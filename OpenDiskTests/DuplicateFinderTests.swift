@@ -67,6 +67,67 @@ struct DuplicateFinderTests {
         }
     }
 
+    @Test("a file extended between discovery and sampling is no longer a duplicate")
+    func changedAfterDiscovery() async throws {
+        try await withScratchFolder { folder in
+            let content = randomBytes(8192)
+            let a = try write(content, to: folder, "a")
+            let b = try write(content, to: folder, "b")
+            let changed = Mutex(false)
+            let groups = try await DuplicateFinder.findDuplicates(among: candidates([a, b])) { _ in
+                changed.withLock { done in
+                    guard !done else { return }
+                    do {
+                        try (content + Data([0])).write(to: URL(fileURLWithPath: b))
+                        done = true
+                    } catch { Issue.record(error) }
+                }
+            }
+            #expect(changed.withLock { $0 })
+            #expect(groups.isEmpty)
+        }
+    }
+
+    @Test("Keep This Copy protects the surviving file through disposal")
+    @MainActor
+    func keepOnly() async throws {
+        try await withScratchFolder { folder in
+            let content = randomBytes(8192)
+            let a = try write(content, to: folder, "a")
+            let b = try write(content, to: folder, "b")
+            let groups = try await DuplicateFinder.findDuplicates(among: candidates([a, b]))
+            let group = try #require(groups.first)
+            let collector = Collector(remover: { _ in Issue.record("Removed the last copy") })
+            let added = collector.addDuplicates(in: group, keeping: a)
+            #expect(added.map(\.path) == [b])
+            collector.add(CollectedFile(path: a, name: "a", size: 8192, isDirectory: false))
+            #expect(collector.items == added)
+            try FileManager.default.removeItem(atPath: a)
+            let result = await collector.deleteAll(.delete)
+            #expect(result.processedCount == 0)
+            #expect(result.failures.map(\.path) == [b])
+            #expect(collector.items == added)
+            collector.clear()
+            #expect(collector.addDuplicates(in: group, keeping: a).isEmpty)
+        }
+    }
+
+    @Test("Keep This Copy skips duplicates modified since comparison")
+    @MainActor
+    func staleDuplicate() async throws {
+        try await withScratchFolder { folder in
+            let content = randomBytes(8192)
+            let a = try write(content, to: folder, "a")
+            let b = try write(content, to: folder, "b")
+            let groups = try await DuplicateFinder.findDuplicates(among: candidates([a, b]))
+            let group = try #require(groups.first)
+            try Data([1, 2]).write(to: URL(fileURLWithPath: b))
+            let collector = Collector()
+            #expect(collector.addDuplicates(in: group, keeping: a).isEmpty)
+            #expect(collector.isEmpty)
+        }
+    }
+
     @Test("files that only differ in the middle are told apart by the full read")
     func fullReadCatchesMiddleDifferences() async throws {
         try await withScratchFolder { folder in
@@ -380,21 +441,21 @@ struct DiskAnalyzerDuplicateTests {
             #expect(analyzer.canFindDuplicates)
 
             analyzer.findDuplicates(in: folder.path)
-            #expect(analyzer.isFindingDuplicates)
-            #expect(analyzer.duplicatesPath == folder.path)
-            await waitUntil { !analyzer.isFindingDuplicates }
+            #expect(analyzer.duplicates.isRunning)
+            #expect(analyzer.duplicates.path == folder.path)
+            await waitUntil { !analyzer.duplicates.isRunning }
 
-            #expect(analyzer.duplicateGroups.map { $0.files.map(\.path) } == [[b, a]])
+            #expect(analyzer.duplicates.groups.map { $0.files.map(\.path) } == [[b, a]])
 
             analyzer.findDuplicates(in: folder.appendingPathComponent("Movies").path)
-            await waitUntil { !analyzer.isFindingDuplicates }
-            #expect(analyzer.duplicateGroups.isEmpty)
+            await waitUntil { !analyzer.duplicates.isRunning }
+            #expect(analyzer.duplicates.groups.isEmpty)
 
             analyzer.findDuplicates(in: folder.path)
             await analyzer.scanDirectory(folder.path)
-            #expect(analyzer.duplicatesPath == nil)
-            #expect(analyzer.duplicateGroups.isEmpty)
-            #expect(!analyzer.isFindingDuplicates)
+            #expect(analyzer.duplicates.path == nil)
+            #expect(analyzer.duplicates.groups.isEmpty)
+            #expect(!analyzer.duplicates.isRunning)
         }
     }
 }

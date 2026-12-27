@@ -1,12 +1,6 @@
 import Darwin
 import Foundation
-
-final class CancellationFlag: Sendable {
-    private let state = Mutex(false)
-
-    var isCancelled: Bool { state.withLock { $0 } }
-    func cancel() { state.withLock { $0 = true } }
-}
+import OSLog
 
 private final class PartialResultAssembler: Sendable {
     private struct State {
@@ -75,6 +69,7 @@ final class ScanEngine: DiskScanning {
             var lastEmitted: ScanProgress?
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.progressInterval)
+                guard !Task.isCancelled else { break }
                 let snapshot = metrics.snapshot()
                 guard snapshot != lastEmitted else { continue }
                 lastEmitted = snapshot
@@ -206,9 +201,10 @@ final class ScanEngine: DiskScanning {
         if let (header, fileBytes) = ScanCache.peek(forRoot: path, exclusions: exclusions) {
             let cacheAge = startedAt.timeIntervalSince(header.capturedAt)
             if cacheAge > maxReplayAge {
+                Diagnostics.scanning.debug("Full scan because the cached snapshot is too old")
                 showsCachedTree = true
                 Task.detached(priority: .userInitiated) {
-                    guard let cached = ScanCache.load(forRoot: path, exclusions: exclusions),
+                    guard !isCancelled(), let cached = ScanCache.load(forRoot: path, exclusions: exclusions),
                           cached.tree.name(of: FileTree.rootID) == rootName,
                           !isCancelled()
                     else { return }
@@ -239,7 +235,7 @@ final class ScanEngine: DiskScanning {
                             newInodesSince: cached.header.capturedAt,
                             metrics: metrics, isCancelled: isCancelled
                         )
-                        if applied {
+                        if applied && !isCancelled() {
                             let tree = live.withLock { $0 }
                             metrics.reset(
                                 bytes: tree.size(of: FileTree.rootID), items: tree.nodeCount
@@ -251,14 +247,19 @@ final class ScanEngine: DiskScanning {
                             ))
                             return tree
                         }
+                        if !isCancelled() {
+                            Diagnostics.scanning.notice("Full scan because incremental validation failed")
+                        }
                     }
                 } else {
+                    Diagnostics.scanning.notice("Full scan because the cached tree could not be restored")
                     _ = await pendingChanges
                     metrics.setPhase(.scanning)
                 }
             }
         }
 
+        if isCancelled() { return FileTree(rootName: rootName) }
         metrics.reset()
         metrics.setPhase(.scanning)
 

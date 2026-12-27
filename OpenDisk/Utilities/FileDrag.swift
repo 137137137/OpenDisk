@@ -20,7 +20,7 @@ final class FileDragItem: NSObject, NSPasteboardWriting {
     }
 
     private var fileURL: NSURL? {
-        exportsFileURL && !file.path.hasPrefix("::") ? file.url as NSURL : nil
+        exportsFileURL && file.location.filePath != nil ? file.url as NSURL : nil
     }
 
     func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
@@ -100,7 +100,7 @@ final class FileDragSource: NSObject, NSDraggingSource {
         let files = activeFiles ?? []
         finish(operation)
         if !operation.isDisjoint(with: [.move, .generic]),
-           files.contains(where: { !$0.path.hasPrefix("::") && !FileManager.default.fileExists(atPath: $0.path) }) {
+           files.contains(where: { $0.location.filePath != nil && !FileManager.default.fileExists(atPath: $0.path) }) {
             NotificationCenter.default.post(name: Self.filesMovedNotification, object: nil)
         }
     }
@@ -124,7 +124,7 @@ private struct FileDragLabel: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(nsImage: file.path.hasPrefix("::") ? FileIcon.folder : FileIcon.icon(for: file.path))
+            Image(nsImage: file.location.filePath == nil ? FileIcon.folder : FileIcon.icon(for: file.path))
                 .resizable()
                 .frame(width: 16, height: 16)
             Text(file.name).lineLimit(1)

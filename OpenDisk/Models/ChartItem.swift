@@ -28,8 +28,8 @@ struct ChartItem: Equatable, Identifiable, Sendable {
         at node: FileTree.NodeID,
         name: String,
         path: String
-    ) -> ChartItem {
-        buildItem(
+    ) throws -> ChartItem {
+        try buildItem(
             tree: tree, node: node, name: name, path: path,
             depth: 0, relStart: 0, relSize: 100, fractionOfRoot: 1
         )
@@ -44,12 +44,12 @@ struct ChartItem: Equatable, Identifiable, Sendable {
         relStart: Double,
         relSize: Double,
         fractionOfRoot: Double
-    ) -> ChartItem {
+    ) throws -> ChartItem {
+        try Task.checkCancellation()
         let isDirectory = tree.isDirectory(node)
         let totalSize = tree.size(of: node)
         let parentSize = max(totalSize, 1)
-        let childIDs = isDirectory ? tree.children(of: node) : []
-        let hasChildren = !childIDs.isEmpty
+        let hasChildren = isDirectory && tree.hasChildren(node)
         var children: [ChartItem] = []
         var cursor = 0.0
 
@@ -58,9 +58,9 @@ struct ChartItem: Equatable, Identifiable, Sendable {
             let smallestVisible = max(
                 Int64((minVisibleFraction / fractionOfRoot * Double(parentSize)).rounded(.down)), 1
             )
-            let visibleIDs = tree.sortedForDisplay(
-                childIDs.filter { tree.size(of: $0) >= smallestVisible }
-            )
+            let visibleIDs = try tree.sortedChildrenForDisplay(of: node) {
+                tree.size(of: $0) >= smallestVisible
+            }
             for child in visibleIDs {
                 let childSize = tree.size(of: child)
                 guard childSize > 0 else { break }
@@ -68,7 +68,7 @@ struct ChartItem: Equatable, Identifiable, Sendable {
                 let childFraction = fractionOfRoot * share / 100
                 guard childFraction >= minVisibleFraction else { break }
                 let childName = tree.name(of: child)
-                children.append(buildItem(
+                children.append(try buildItem(
                     tree: tree, node: child, name: childName,
                     path: prefix + childName,
                     depth: depth + 1, relStart: cursor, relSize: share,

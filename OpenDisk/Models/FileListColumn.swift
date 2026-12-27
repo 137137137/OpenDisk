@@ -94,6 +94,10 @@ enum FileListLayout {
         return fittingColumns
     }
 
+    static func showsSizeBar(in width: CGFloat, scale: ListScale) -> Bool {
+        width >= alwaysVisibleWidth(scale: scale) - scale.scaled(nameMinWidth) + 90
+    }
+
     private static func alwaysVisibleWidth(scale: ListScale) -> CGFloat {
         FileColumns.inset * 4
             + scale.icon
