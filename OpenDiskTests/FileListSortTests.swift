@@ -95,4 +95,39 @@ struct FileListSortTests {
         #expect(sort.resolved(visibleColumns: [.created]) == sort)
         #expect(FileListSort(field: .name).resolved(visibleColumns: []).field == .name)
     }
+
+    @Test("kind sorting matches comparing the kind labels directly", arguments: [true, false])
+    func kindOrder(ascending: Bool) throws {
+        let names = ["a.zip", "b.txt", "c.png", "d.zip", "e", "f.txt", "g.pdf", "h.PNG", "i.swift"]
+        let items = names.enumerated().map { index, name in
+            FolderItem(name: name, path: "/t/\(name)", size: Int64(index), isDirectory: name == "e", itemCount: 0)
+        }
+        var sort = FileListSort(field: .column(.kind), ascending: ascending)
+        sort.ascending = ascending
+        let sorted = try sort.sorted(items) { _ in nil }
+        let labels = sorted.map { FileKind.description(for: $0) ?? "" }
+        for (left, right) in zip(labels, labels.dropFirst()) {
+            let order = left.localizedStandardCompare(right)
+            #expect(order != (ascending ? .orderedDescending : .orderedAscending))
+        }
+        #expect(Set(sorted.map(\.path)) == Set(items.map(\.path)))
+    }
+
+    @Test("items of equal size are listed by name")
+    func equalSizesByName() throws {
+        var tree = FileTree(rootName: "/t")
+        for name in ["file10", "File2", "file1", "b", "A"] {
+            tree.addNode(name: name, parent: 0, size: 4096, isDirectory: false)
+        }
+        tree.addNode(name: "big", parent: 0, size: 8192, isDirectory: false)
+        tree.addNode(name: "zero", parent: 0, size: 0, isDirectory: false)
+        let sorted = try tree.sortedChildrenForDisplay(of: FileTree.rootID) { _ in true }
+        #expect(sorted.map { tree.name(of: $0) } == ["big", "A", "b", "file1", "File2", "file10", "zero"])
+    }
+
+    @Test("changed folders are ordered parents first")
+    func depthOrder() {
+        let sorted = FSEventsChangeJournal.sortedByDepth(["/a/b/c", "/a", "/a/b", "/x/y/z/w", "/x"])
+        #expect(sorted.map { $0.split(separator: "/").count } == [1, 1, 2, 3, 4])
+    }
 }

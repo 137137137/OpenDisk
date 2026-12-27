@@ -37,14 +37,34 @@ struct FileListSort: Equatable {
     ) throws -> [FolderItem] {
         switch field {
         case .name:
-            return try items.sortedCheckingCancellation { ordered($0.name.localizedStandardCompare($1.name)) }
+            let names = items.map(\.name)
+            return try Array(items.indices)
+                .sortedCheckingCancellation { ordered(names[$0].localizedStandardCompare(names[$1])) }
+                .map { items[$0] }
         case .size:
             return try items.sortedCheckingCancellation { ascending ? $0.size < $1.size : $0.size > $1.size }
         case .column(.kind):
-            let kinds = try sortKeys(for: items) { FileKind.description(for: $0) }
-            return try items.sortedCheckingCancellation {
-                ordered((kinds[$0.path] ?? "").localizedStandardCompare(kinds[$1.path] ?? ""))
+            var kinds: [String] = []
+            kinds.reserveCapacity(items.count)
+            for item in items {
+                try Task.checkCancellation()
+                kinds.append(FileKind.description(for: item) ?? "")
             }
+            let distinct = try Array(Set(kinds)).sortedCheckingCancellation {
+                $0.localizedStandardCompare($1) == .orderedAscending
+            }
+            var ranks: [String: Int] = [:]
+            var rank = -1
+            var previous: String?
+            for kind in distinct {
+                if previous.map({ $0.localizedStandardCompare(kind) != .orderedSame }) ?? true { rank += 1 }
+                ranks[kind] = rank
+                previous = kind
+            }
+            let keys = kinds.map { ranks[$0] ?? 0 }
+            return try Array(items.indices)
+                .sortedCheckingCancellation { ascending ? keys[$0] < keys[$1] : keys[$0] > keys[$1] }
+                .map { items[$0] }
         case .column(.owner):
             return try sortedByOwner(items, metadata: metadata)
         case .column(let column):
