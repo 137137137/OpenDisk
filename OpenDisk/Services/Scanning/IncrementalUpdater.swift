@@ -53,8 +53,8 @@ enum IncrementalUpdater {
             allowedDevices: allowedDevices, exclusions: exclusions,
             hardLinks: hardLinks, metrics: metrics, isCancelled: isCancelled
         )
-        guard retried, !isCancelled() else { return false }
-        refreshLargeFileSizes(in: tree)
+        guard retried, !isCancelled(),
+              refreshLargeFileSizes(in: tree, isCancelled: isCancelled) else { return false }
         metrics.completeStep()
         tree.withLock { current in
             current.normalizeHardLinks()
@@ -94,7 +94,10 @@ enum IncrementalUpdater {
 
     private static let driftCheckMinimumBytes: Int64 = 64 << 20
 
-    private static func refreshLargeFileSizes(in tree: borrowing Mutex<FileTree>) {
+    private static func refreshLargeFileSizes(
+        in tree: borrowing Mutex<FileTree>,
+        isCancelled: @Sendable () -> Bool
+    ) -> Bool {
         let candidates = tree.withLock { current in
             current.reachableFiles(allocatedAtLeast: driftCheckMinimumBytes).map {
                 (id: $0, path: current.path(of: $0))
@@ -102,6 +105,7 @@ enum IncrementalUpdater {
         }
         var updates: [(id: FileTree.NodeID, size: Int64)] = []
         for candidate in candidates {
+            if isCancelled() { return false }
             var info = stat()
             guard lstat(candidate.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
                 continue
@@ -113,6 +117,7 @@ enum IncrementalUpdater {
                 current.updateAllocatedSize(of: update.id, to: update.size)
             }
         }
+        return true
     }
 
     private static func resolveTarget(
