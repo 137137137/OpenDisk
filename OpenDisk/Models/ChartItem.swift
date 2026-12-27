@@ -23,6 +23,7 @@ struct ChartItem: Equatable, Identifiable, Sendable {
     let kind: Kind
     let hasHiddenChildren: Bool
     let children: [ChartItem]
+    var hiddenCount = 0
 
     static let maxDepth = 5
     static let minVisibleFraction = 0.0015
@@ -92,7 +93,8 @@ struct ChartItem: Equatable, Identifiable, Sendable {
             fractionOfRoot: fractionOfRoot,
             kind: isDirectory ? .directory : .file,
             hasHiddenChildren: hasChildren && depth >= maxDepth,
-            children: children
+            children: children,
+            hiddenCount: children.isEmpty ? 0 : max(0, tree.childCount(of: node) - children.count)
         )
     }
 }

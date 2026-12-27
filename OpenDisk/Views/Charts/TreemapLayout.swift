@@ -120,7 +120,11 @@ struct TreemapLayout: Equatable {
         }
         if remaining > 0 {
             let remainder = Entry(
-                id: .remainder(parent.path), item: nil, bytes: remaining, name: String(localized: "Smaller items"), branch: branch
+                id: .remainder(parent.path), item: nil, bytes: remaining,
+                name: parent.hiddenCount > 0
+                    ? String(localized: "Smaller items") + " (" + parent.hiddenCount.formatted() + ")"
+                    : String(localized: "Smaller items"),
+                branch: branch
             )
             let index = entries.firstIndex { $0.bytes < remaining } ?? entries.endIndex
             entries.insert(remainder, at: index)
