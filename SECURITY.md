@@ -6,8 +6,8 @@ Only the latest release of OpenDisk gets security fixes. The website build updat
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.5.x   | :white_check_mark: |
-| < 1.5   | :x:                |
+| 1.6.x   | :white_check_mark: |
+| < 1.6   | :x:                |
 
 ## Security Maintainer
 
