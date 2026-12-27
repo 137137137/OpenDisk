@@ -28,10 +28,13 @@ enum IncrementalUpdater {
             total: changes.changedDirectories.count + changes.subtreesToRescan.count + 1
         )
 
-        for directoryPath in changes.changedDirectories {
+        let listings = await readDirectories(
+            changes.changedDirectories, allowedDevices: allowedDevices, isCancelled: isCancelled
+        )
+        for (directoryPath, listing) in zip(changes.changedDirectories, listings) {
             if isCancelled() { return false }
             let consistent = await updateDirectory(
-                at: directoryPath, rootPath: rootPath,
+                at: directoryPath, rootPath: rootPath, listing: listing,
                 tree: tree, reader: reader, allowedDevices: allowedDevices,
                 exclusions: exclusions, hardLinks: hardLinks,
                 metrics: metrics, isCancelled: isCancelled
@@ -65,6 +68,36 @@ enum IncrementalUpdater {
             current.compactIfFragmented()
         }
         return true
+    }
+
+    private static func readDirectories(
+        _ paths: [String],
+        allowedDevices: Set<dev_t>,
+        isCancelled: @escaping @Sendable () -> Bool
+    ) async -> [DirectoryReadResult?] {
+        let workers = min(TraversalScanner.subtreeWorkerCount, paths.count)
+        guard workers > 1 else { return Array(repeating: nil, count: paths.count) }
+        let next = Mutex(0)
+        let listings = Mutex([DirectoryReadResult?](repeating: nil, count: paths.count))
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<workers {
+                group.addTask {
+                    let reader = BulkDirectoryReader()
+                    while !isCancelled() {
+                        let index = next.withLock { value in
+                            defer { value += 1 }
+                            return value
+                        }
+                        guard index < paths.count else { return }
+                        let listing = reader.read(
+                            directoryAt: paths[index], allowedDevices: allowedDevices
+                        )
+                        listings.withLock { $0[index] = listing }
+                    }
+                }
+            }
+        }
+        return listings.withLock { $0 }
     }
 
     private static func retryUnreadableDirectories(
@@ -138,6 +171,7 @@ enum IncrementalUpdater {
     private static func updateDirectory(
         at path: String,
         rootPath: String,
+        listing: DirectoryReadResult?,
         tree: borrowing Mutex<FileTree>,
         reader: BulkDirectoryReader,
         allowedDevices: Set<dev_t>,
@@ -148,7 +182,7 @@ enum IncrementalUpdater {
     ) async -> Bool {
         guard let node = resolveTarget(at: path, rootPath: rootPath, in: tree) else { return true }
 
-        let outcome = reader.read(directoryAt: path, allowedDevices: allowedDevices)
+        let outcome = listing ?? reader.read(directoryAt: path, allowedDevices: allowedDevices)
         guard case .contents(var contents, let device) = outcome else {
             tree.withLock {
                 $0.removeAllChildren(of: node)
