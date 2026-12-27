@@ -62,7 +62,10 @@ enum TreemapDrawing {
         let detailWidth = CGFloat(CTLineGetTypographicBounds(detail, nil, nil, nil))
         let stacked = !tile.expanded && rect.height >= 40 && detailWidth <= rect.width
         let inline = !stacked && rect.width - detailWidth >= 56
-        let titleWidth = inline ? rect.width - detailWidth - 8 : rect.width
+        let lockHeight = titleSize - 1
+        let lockWidth = tile.isProtected && !isFree && rect.width >= 60 ? (lockHeight * 0.82).rounded() : 0
+        let lockSpace = lockWidth > 0 ? lockWidth + 4 : 0
+        let titleWidth = (inline ? rect.width - detailWidth - 8 : rect.width) - lockSpace
         let fitted: CTLine
         if CTLineGetTypographicBounds(title, nil, nil, nil) > titleWidth {
             let ellipsis = line("…", size: titleSize, weight: .semibold, color: foreground)
@@ -75,10 +78,18 @@ enum TreemapDrawing {
         context.saveGState()
         defer { context.restoreGState() }
         context.clip(to: rect)
+        let y = isFree && stacked ? rect.midY - 3 : rect.minY + (large ? 22 : 15)
+        if lockWidth > 0 {
+            drawLock(
+                in: CGRect(x: rect.minX, y: y - lockHeight + 0.5, width: lockWidth, height: lockHeight),
+                context: context, dark: dark
+            )
+        }
         context.textMatrix = .identity
         context.scaleBy(x: 1, y: -1)
-        let y = isFree && stacked ? rect.midY - 3 : rect.minY + (large ? 22 : 15)
-        let x = isFree && stacked ? rect.midX - CGFloat(CTLineGetTypographicBounds(fitted, nil, nil, nil)) / 2 : rect.minX
+        let x = isFree && stacked
+            ? rect.midX - CGFloat(CTLineGetTypographicBounds(fitted, nil, nil, nil)) / 2
+            : rect.minX + lockSpace
         context.textPosition = CGPoint(x: x, y: -y)
         CTLineDraw(fitted, context)
         if stacked || inline {
@@ -86,6 +97,23 @@ enum TreemapDrawing {
             context.textPosition = CGPoint(x: sizeX, y: -(stacked ? y + (large ? 17 : 14) : y))
             CTLineDraw(detail, context)
         }
+    }
+
+    private static func drawLock(in rect: CGRect, context: CGContext, dark: Bool) {
+        let color = NSColor(white: dark ? 1 : 0.05, alpha: 0.85)
+        let configuration = NSImage.SymbolConfiguration(pointSize: rect.height, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration) else { return }
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        defer { NSGraphicsContext.current = previous }
+        let scale = min(rect.width / image.size.width, rect.height / image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        image.draw(
+            in: CGRect(x: rect.minX, y: rect.midY - size.height / 2, width: size.width, height: size.height),
+            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
+        )
     }
 
     private static func line(_ text: String, size: CGFloat, weight: NSFont.Weight, color: CGColor) -> CTLine {

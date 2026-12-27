@@ -17,6 +17,7 @@ struct TreemapLayout: Equatable {
         let variant: Int
         let expanded: Bool
         var frame: CGRect
+        var isProtected = false
 
         var isVisible: Bool { min(frame.width, frame.height) > 3 }
 
@@ -157,7 +158,8 @@ struct TreemapLayout: Equatable {
             tiles.append(Tile(
                 id: first.id, name: first.name, bytes: first.bytes, depth: depth,
                 kind: first.item?.kind ?? .synthetic, branch: color, variant: depth == 1 ? color : variant,
-                expanded: expanded, frame: bounds
+                expanded: expanded, frame: bounds,
+                isProtected: first.item.map { $0.kind != .synthetic && ProtectedPaths.isProtected($0.path) } ?? false
             ))
             if expanded, let item = first.item {
                 let inset = bounds.insetBy(dx: 4, dy: 4)

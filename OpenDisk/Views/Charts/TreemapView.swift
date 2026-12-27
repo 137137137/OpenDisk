@@ -97,7 +97,6 @@ private struct TreemapSurface: View {
     let revision: Int
     let onSelectDirectory: (String) -> Void
 
-    @Environment(CollectorDrag.self) private var drag
     @Environment(Collector.self) private var collector
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -144,12 +143,8 @@ private struct TreemapSurface: View {
             onSelectDirectory(file.path)
         })
         .fileDrag { point in
-            layout.tile(at: point)?.file.map { [$0] } ?? []
-        } onBegin: { files in
-            guard let file = files.first else { return }
-            drag.flagDraggedProtected(ProtectedPaths.message(for: file.path, name: file.name))
-        } onEnd: { _ in
-            drag.flagDraggedProtected(nil)
+            guard let tile = layout.tile(at: point), !tile.isProtected else { return [] }
+            return tile.file.map { [$0] } ?? []
         }
         .contextMenu {
             if let file = hovered?.file {
