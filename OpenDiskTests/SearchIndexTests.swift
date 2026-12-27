@@ -102,10 +102,10 @@ struct SearchIndexTests {
         #expect(results.items.first?.size == Int64(SearchIndex.resultLimit + 49))
     }
 
-    @Test("equal-size cutoff ties use filename then path across search partitions")
+    @Test("equal-size cutoff ties use filename then scan order across search partitions")
     func deterministicCutoff() async throws {
         var tree = FileTree(rootName: "/test")
-        var matches: [(name: String, path: String)] = []
+        var matches: [(name: String, path: String, id: FileTree.NodeID)] = []
         for group in ["z", "a"] {
             if group == "a" {
                 while tree.nodeCount < 262_144 {
@@ -116,14 +116,14 @@ struct SearchIndexTests {
                 let folder = "\(group)-\(n)"
                 let parent = tree.addNode(name: folder, parent: 0, size: 0, isDirectory: true)
                 let name = "match-\(n % 5).bin"
-                tree.addNode(name: name, parent: parent, size: 4096, isDirectory: false)
-                matches.append((name, "/test/\(folder)/\(name)"))
+                let id = tree.addNode(name: name, parent: parent, size: 4096, isDirectory: false)
+                matches.append((name, "/test/\(folder)/\(name)", id))
             }
         }
         tree.addNode(name: "match-z.bin", parent: 0, size: 8192, isDirectory: false)
         let index = try SearchIndex(tree: tree)
         matches.sort { lhs, rhs in
-            if lhs.name == rhs.name { return lhs.path < rhs.path }
+            if lhs.name == rhs.name { return lhs.id < rhs.id }
             return lhs.name < rhs.name
         }
         let expected = ["/test/match-z.bin"] + matches.prefix(SearchIndex.resultLimit - 1).map(\.path)

@@ -296,7 +296,7 @@ private struct SearchHeap {
         let left = tree.name(of: lhs.id)
         let right = tree.name(of: rhs.id)
         if left != right { return left < right }
-        return tree.path(of: lhs.id) < tree.path(of: rhs.id)
+        return lhs.id < rhs.id
     }
 
     mutating func offer(size: Int64, id: FileTree.NodeID) {
