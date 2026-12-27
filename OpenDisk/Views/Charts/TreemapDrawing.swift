@@ -34,7 +34,7 @@ enum TreemapDrawing {
             if !style.collected.isEmpty, case .entry(let file) = tile.id, isCollected(file, in: style.collected) {
                 drawCollectedMark(over: tile, path: path, in: context, dark: dark)
             }
-            if tile.frame.width >= 45 && tile.frame.height >= 21 {
+            if fitsLabel(tile) {
                 drawLabel(tile, in: context, dark: dark)
             }
         }
@@ -105,9 +105,35 @@ enum TreemapDrawing {
         }
     }
 
-    private static func drawLabel(_ tile: TreemapLayout.Tile, in context: CGContext, dark: Bool) {
+    private struct Label {
+        let rect: CGRect
+        let large: Bool
+        let titleSize: CGFloat
+        let title: CTLine
+        let detail: CTLine
+        let detailWidth: CGFloat
+        let stacked: Bool
+        let inline: Bool
+        let lockWidth: CGFloat
+        let lockSpace: CGFloat
+        let titleWidth: CGFloat
+        let foreground: CGColor
+
+        var truncated: Bool { CTLineGetTypographicBounds(title, nil, nil, nil) > titleWidth }
+    }
+
+    private static func fitsLabel(_ tile: TreemapLayout.Tile) -> Bool {
+        tile.frame.width >= 45 && tile.frame.height >= 21
+    }
+
+    static func showsFullLabel(_ tile: TreemapLayout.Tile) -> Bool {
+        guard fitsLabel(tile) else { return false }
+        let label = label(for: tile, dark: false)
+        return !label.truncated && (label.stacked || label.inline)
+    }
+
+    private static func label(for tile: TreemapLayout.Tile, dark: Bool) -> Label {
         let rect = tile.frame.insetBy(dx: tile.depth == 1 ? 9 : 6, dy: 0)
-        let isFree = tile.id == .freeSpace
         let large = !tile.expanded && rect.width >= 100 && rect.height >= 60
         let titleSize: CGFloat = large ? 13 : 11
         let foreground = CGColor(gray: dark ? 1 : 0.05, alpha: 1)
@@ -117,17 +143,28 @@ enum TreemapDrawing {
         let detailWidth = CGFloat(CTLineGetTypographicBounds(detail, nil, nil, nil))
         let stacked = !tile.expanded && rect.height >= 40 && detailWidth <= rect.width
         let inline = !stacked && rect.width - detailWidth >= 56
-        let lockHeight = titleSize - 1
-        let lockWidth = tile.isProtected && !isFree && rect.width >= 60 ? (lockHeight * 0.82).rounded() : 0
+        let lockWidth = tile.isProtected && tile.id != .freeSpace && rect.width >= 60 ? ((titleSize - 1) * 0.82).rounded() : 0
         let lockSpace = lockWidth > 0 ? lockWidth + 4 : 0
-        let titleWidth = (inline ? rect.width - detailWidth - 8 : rect.width) - lockSpace
+        return Label(
+            rect: rect, large: large, titleSize: titleSize, title: title, detail: detail, detailWidth: detailWidth,
+            stacked: stacked, inline: inline, lockWidth: lockWidth, lockSpace: lockSpace,
+            titleWidth: (inline ? rect.width - detailWidth - 8 : rect.width) - lockSpace, foreground: foreground
+        )
+    }
+
+    private static func drawLabel(_ tile: TreemapLayout.Tile, in context: CGContext, dark: Bool) {
+        let label = label(for: tile, dark: dark)
+        let (rect, large, titleSize, detail, detailWidth) = (label.rect, label.large, label.titleSize, label.detail, label.detailWidth)
+        let (stacked, inline, lockWidth, lockSpace) = (label.stacked, label.inline, label.lockWidth, label.lockSpace)
+        let isFree = tile.id == .freeSpace
+        let lockHeight = titleSize - 1
         let fitted: CTLine
-        if CTLineGetTypographicBounds(title, nil, nil, nil) > titleWidth {
-            let ellipsis = line("…", size: titleSize, weight: .semibold, color: foreground)
-            guard let truncated = CTLineCreateTruncatedLine(title, titleWidth, .end, ellipsis) else { return }
+        if label.truncated {
+            let ellipsis = line("…", size: titleSize, weight: .semibold, color: label.foreground)
+            guard let truncated = CTLineCreateTruncatedLine(label.title, label.titleWidth, .end, ellipsis) else { return }
             fitted = truncated
         } else {
-            fitted = title
+            fitted = label.title
         }
 
         context.saveGState()

@@ -278,7 +278,7 @@ private struct TreemapSurface: View {
                     .stroke(.primary.opacity(highContrast ? 1 : 0.75), lineWidth: 2)
                     .allowsHitTesting(false)
             }
-            if let hovered, let pointer {
+            if let hovered, let pointer, !TreemapDrawing.showsFullLabel(hovered) {
                 Canvas { context, size in
                     ChartTipRenderer.draw(
                         name: hovered.name, size: hovered.bytes,
