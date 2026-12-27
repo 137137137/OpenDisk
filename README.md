@@ -18,7 +18,7 @@
 
 <br/><br/>
 
-<img src="docs/demo.gif" alt="OpenDisk scanning a Mac, zooming into a folder, and collecting Caches for deletion" width="860"/>
+<img src="docs/demo.gif" alt="OpenDisk scanning a sample drive at four times real speed, first filling in the ring chart, then filling in the treemap" width="860"/>
 
 </div>
 
@@ -38,11 +38,11 @@ brew install --cask opendisk
 
 Requires macOS 14 or later, on Apple Silicon or Intel.
 
-## What you can do with it
+## Features
 
 - Scan a 1 TB drive in about 17 seconds. Results fill in while it's still scanning.
 - Rescan in a couple of seconds, because OpenDisk only looks at what changed since last time.
-- Switch between **Rings** and **Treemap** in **Settings → Chart**.
+- Switch between **Rings** and **Treemap** with the two chart buttons in the toolbar, at the top right of the window. Color the treemap by folder or by file kind in **Settings → Chart**.
 - Click into any folder to dig deeper, and hover to see exact sizes.
 - Search every file on the drive by name, with results as you type.
 - Drag files into the Collector and press ⌥⌘L to pin the list for review. Move them to Trash or delete them permanently. Failed items stay in the list with an explanation.
