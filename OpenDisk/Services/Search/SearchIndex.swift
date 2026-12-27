@@ -128,7 +128,7 @@ struct SearchIndex: Sendable {
     }
 
     private struct ChunkResult {
-        let entries: [MinSizeHeap.Entry]
+        let entries: [SearchHeap.Entry]
         let matched: Int
     }
 
@@ -153,7 +153,7 @@ struct SearchIndex: Sendable {
                     sweep(names: names, primary: primary, secondary: secondary, scope: scope)
                 }
             }
-            var heap = MinSizeHeap(capacity: Self.resultLimit)
+            var heap = SearchHeap(tree: tree, capacity: Self.resultLimit)
             var total = 0
             for await chunkResult in group {
                 guard let chunkResult else { continue }
@@ -166,11 +166,7 @@ struct SearchIndex: Sendable {
         }
         if Task.isCancelled { return .empty }
 
-        let ranked = heap.entries.sorted {
-            $0.size == $1.size
-                ? tree.name(of: $0.id) < tree.name(of: $1.id)
-                : $0.size > $1.size
-        }
+        let ranked = heap.entries.sorted(by: heap.precedes)
         let items = ranked.map { entry in
             FolderItem(
                 name: tree.name(of: entry.id),
@@ -186,7 +182,7 @@ struct SearchIndex: Sendable {
     private func sweep(
         names: Range<Int>, primary: [UInt8], secondary: [[UInt8]], scope: SearchScope
     ) -> ChunkResult? {
-        var heap = MinSizeHeap(capacity: Self.resultLimit)
+        var heap = SearchHeap(tree: tree, capacity: Self.resultLimit)
         var matched = 0
         var cancelled = false
 
@@ -203,8 +199,6 @@ struct SearchIndex: Sendable {
                         var cursor = offset[names.lowerBound]
                         let end = offset[names.upperBound]
                         var hits = 0
-                        var heapFull = false
-                        var heapMin = Int64.min
 
                         while cursor < end {
                             guard let found = memmem(
@@ -245,13 +239,7 @@ struct SearchIndex: Sendable {
                                 if !matchesAll { continue }
                             }
                             matched += 1
-                            let nodeSize = size[index]
-                            if heapFull && nodeSize <= heapMin { continue }
-                            heap.offer(size: nodeSize, id: FileTree.NodeID(index))
-                            if heap.entries.count == Self.resultLimit {
-                                heapFull = true
-                                heapMin = heap.entries[0].size
-                            }
+                            heap.offer(size: size[index], id: FileTree.NodeID(index))
                         }
                             }
                         }
@@ -263,26 +251,37 @@ struct SearchIndex: Sendable {
     }
 }
 
-private struct MinSizeHeap {
+private struct SearchHeap {
     struct Entry {
         let size: Int64
         let id: FileTree.NodeID
     }
 
     private(set) var entries: [Entry] = []
+    private let tree: FileTree
     private let capacity: Int
 
-    init(capacity: Int) {
+    init(tree: FileTree, capacity: Int) {
+        self.tree = tree
         self.capacity = capacity
         entries.reserveCapacity(capacity)
     }
 
+    func precedes(_ lhs: Entry, _ rhs: Entry) -> Bool {
+        if lhs.size != rhs.size { return lhs.size > rhs.size }
+        let left = tree.name(of: lhs.id)
+        let right = tree.name(of: rhs.id)
+        if left != right { return left < right }
+        return tree.path(of: lhs.id) < tree.path(of: rhs.id)
+    }
+
     mutating func offer(size: Int64, id: FileTree.NodeID) {
+        let candidate = Entry(size: size, id: id)
         if entries.count < capacity {
-            entries.append(Entry(size: size, id: id))
+            entries.append(candidate)
             siftUp(from: entries.count - 1)
-        } else if size > entries[0].size {
-            entries[0] = Entry(size: size, id: id)
+        } else if precedes(candidate, entries[0]) {
+            entries[0] = candidate
             siftDown(from: 0)
         }
     }
@@ -291,7 +290,7 @@ private struct MinSizeHeap {
         var child = index
         while child > 0 {
             let parent = (child - 1) / 2
-            guard entries[child].size < entries[parent].size else { break }
+            guard precedes(entries[parent], entries[child]) else { break }
             entries.swapAt(child, parent)
             child = parent
         }
@@ -302,16 +301,16 @@ private struct MinSizeHeap {
         while true {
             let left = 2 * parent + 1
             let right = left + 1
-            var smallest = parent
-            if left < entries.count && entries[left].size < entries[smallest].size {
-                smallest = left
+            var worst = parent
+            if left < entries.count && precedes(entries[worst], entries[left]) {
+                worst = left
             }
-            if right < entries.count && entries[right].size < entries[smallest].size {
-                smallest = right
+            if right < entries.count && precedes(entries[worst], entries[right]) {
+                worst = right
             }
-            guard smallest != parent else { return }
-            entries.swapAt(parent, smallest)
-            parent = smallest
+            guard worst != parent else { return }
+            entries.swapAt(parent, worst)
+            parent = worst
         }
     }
 }
