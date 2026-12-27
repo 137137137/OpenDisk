@@ -13,8 +13,9 @@ enum ChartTipRenderer {
         in context: inout GraphicsContext,
         bounds: CGSize
     ) {
+        guard bounds.width > padding.width * 2 + 8 else { return }
         let title = context.resolve(
-            Text(name).font(.caption).fontWeight(.semibold)
+            Text(verbatim: name.split(whereSeparator: \.isNewline).joined(separator: " ")).font(.caption).fontWeight(.semibold)
                 .foregroundStyle(.white)
         )
         let percent = String(format: "%.1f", fractionOfRoot * 100)
@@ -24,7 +25,7 @@ enum ChartTipRenderer {
                 .foregroundStyle(.white.opacity(highContrast ? 1 : 0.85))
         )
 
-        let maxTextWidth = min(280, bounds.width - padding.width * 2)
+        let maxTextWidth = min(280, bounds.width - padding.width * 2 - 8)
         let titleSize = title.measure(in: CGSize(width: maxTextWidth, height: 40))
         let detailSize = detail.measure(in: CGSize(width: maxTextWidth, height: 40))
         let pill = CGSize(
@@ -47,9 +48,9 @@ enum ChartTipRenderer {
             Path(roundedRect: rect, cornerRadius: 6, style: .continuous),
             with: .color(.black.opacity(highContrast ? 0.95 : 0.8))
         )
-        context.draw(title, at: CGPoint(
-            x: rect.minX + padding.width + titleSize.width / 2,
-            y: rect.minY + padding.height + titleSize.height / 2
+        context.draw(title, in: CGRect(
+            x: rect.minX + padding.width, y: rect.minY + padding.height,
+            width: titleSize.width, height: titleSize.height
         ))
         context.draw(detail, at: CGPoint(
             x: rect.minX + padding.width + detailSize.width / 2,

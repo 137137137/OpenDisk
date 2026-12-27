@@ -25,12 +25,19 @@ flowchart TD
 | --- | --- |
 | Keyboard behavior and selection | [AnalysisInput](../OpenDisk/Views/Analysis/AnalysisInput.swift) and [AnalysisSelection](../OpenDisk/Models/AnalysisSelection.swift) |
 | Which folder and chart appear | [DiskAnalyzer](../OpenDisk/Services/DiskAnalyzer.swift) |
+| Chart geometry and hit testing | [RingsChartLayout](../OpenDisk/Views/Charts/RingsChartLayout.swift) and [TreemapLayout](../OpenDisk/Views/Charts/TreemapLayout.swift) |
 | Row sorting and filtering | [AnalysisListing](../OpenDisk/Models/AnalysisListing.swift) |
 | Scan lifecycle and cancellation | [ScanSession](../OpenDisk/Services/Scanning/ScanSession.swift) |
 | Filesystem traversal and cache replay | [ScanEngine](../OpenDisk/Services/Scanning/ScanEngine.swift) |
 | Confirmation, undo, and disposal | [Collector](../OpenDisk/Models/Collector.swift) and [FileDisposal](../OpenDisk/Services/FileDisposal.swift) |
 
 ## Decisions to preserve
+
+### Share one chart snapshot
+
+Both chart styles consume the same [ChartItem](../OpenDisk/Models/ChartItem.swift) tree. Switching styles reuses the current scan. The treemap groups bytes below the visibility threshold as “Smaller items” so the remaining tiles keep their proportions. This group and free space have no file actions.
+
+During a scan, the treemap matches folders by path. It animates boundaries only while the same tiles share the same splits. Otherwise the chart dissolves to the new arrangement. Hit testing uses the displayed rectangles.
 
 ### Keep node IDs local to a snapshot
 

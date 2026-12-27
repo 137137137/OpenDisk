@@ -1,7 +1,14 @@
 import SwiftUI
 
+enum ChartStyle: String {
+    case rings, treemap
+
+    static let defaultsKey = "chart_style"
+}
+
 struct AnalysisInspector: View {
     let rootPath: String
+    let rootName: String
     let analyzer: DiskAnalyzer
     let collector: Collector
     let navigate: (String) -> Void
@@ -9,9 +16,11 @@ struct AnalysisInspector: View {
     let handleDrop: ([CollectedFile], CGPoint) -> Bool
     let onDeleted: (Collector.Result) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var height: CGFloat = 480
     @State private var volumeCapacity: VolumeCapacity?
     @AppStorage(FreeSpaceInfo.defaultsKey) private var showFreeSpace = true
+    @AppStorage(ChartStyle.defaultsKey) private var chartStyle = ChartStyle.rings
     @State private var isVolumeRoot = false
     @State private var isCollectorTargeted = false
 
@@ -19,12 +28,24 @@ struct AnalysisInspector: View {
         VStack(spacing: 0) {
             Group {
                 if let chartRoot = analyzer.chartRoot {
-                    RingsChartView(
-                        root: chartRoot,
-                        freeBytes: chartFreeBytes,
-                        onSelectDirectory: navigate,
-                        onSelectCenter: goBack
-                    )
+                    switch chartStyle {
+                    case .rings:
+                        RingsChartView(
+                            root: chartRoot,
+                            freeBytes: chartFreeBytes,
+                            onSelectDirectory: navigate,
+                            onSelectCenter: goBack
+                        )
+                    case .treemap:
+                        TreemapView(
+                            root: chartRoot,
+                            volumeName: chartRoot.path == rootPath ? rootName : nil,
+                            freeBytes: chartFreeBytes,
+                            onSelectDirectory: navigate,
+                            goBack: goBack
+                        )
+                        .id(chartRoot.path)
+                    }
                 } else if analyzer.isScanning || analyzer.isPreparingDirectory || !analyzer.rootItems.isEmpty {
                     ProgressView()
                         .controlSize(.small)
@@ -34,6 +55,7 @@ struct AnalysisInspector: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.16), value: chartStyle)
             .padding(8)
             .padding(.bottom, 64)
         }

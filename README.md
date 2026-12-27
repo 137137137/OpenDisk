@@ -42,11 +42,18 @@ Requires macOS 14 or later, on Apple Silicon or Intel.
 
 - Scan a 1 TB drive in about 17 seconds. Results fill in while it's still scanning.
 - Rescan in a couple of seconds, because OpenDisk only looks at what changed since last time.
+- Switch between **Rings** and **Treemap** in **Settings → Chart**.
 - Click into any folder to dig deeper, and hover to see exact sizes.
 - Search every file on the drive by name, with results as you type.
 - Drag files into the Collector and press ⌥⌘L to pin the list for review. Move them to Trash or delete them permanently. Failed items stay in the list with an explanation.
 - See purgeable space and caches, so the numbers match what macOS reports.
 - See external drives as soon as you plug them in.
+
+<p align="center">
+  <img src="docs/treemap.png" alt="OpenDisk’s treemap shows Projects as the largest folder in Studio, with Short Film and Podcast nested inside." width="860"/>
+  <br/>
+  <em>In this sample treemap, rectangle size shows disk usage. Click a folder’s name to open it.</em>
+</p>
 
 ## Speed
 

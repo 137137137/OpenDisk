@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class OpenDiskUITests: XCTestCase {
     private func withFixture(
-        pause: Bool = false, _ test: (XCUIApplication, URL) throws -> Void
+        pause: Bool = false, chartStyle: String = "rings", _ test: (XCUIApplication, URL) throws -> Void
     ) throws {
         continueAfterFailure = false
         let id = UUID().uuidString
@@ -23,6 +23,7 @@ final class OpenDiskUITests: XCTestCase {
         app.launchEnvironment["OPENDISK_UI_TEST_ROOT"] = root.path
         app.launchEnvironment["OPENDISK_PAUSE_FIRST_SCAN"] = pause ? "1" : "0"
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-inspector_visible", "YES"]
+        app.launchArguments += ["-chart_style", chartStyle]
         app.launch()
         defer { app.terminate() }
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 30))
@@ -55,6 +56,21 @@ final class OpenDiskUITests: XCTestCase {
             XCTAssertTrue(self.row("needle.txt", in: app).waitForExistence(timeout: 5))
             app.descendants(matching: .any).matching(identifier: "analysis.back").firstMatch.click()
             XCTAssertTrue(self.row("Projects", in: app).waitForExistence(timeout: 5))
+        }
+    }
+
+    func testTreemapFollowsFolderNavigation() throws {
+        try withFixture(chartStyle: "treemap") { app, _ in
+            let map = app.descendants(matching: .any).matching(identifier: "analysis.treemap").firstMatch
+            XCTAssertTrue(map.waitForExistence(timeout: 5))
+            let up = app.buttons["treemap.up"]
+            XCTAssertFalse(up.exists)
+            self.row("Projects", in: app).doubleClick()
+            XCTAssertTrue(self.row("needle.txt", in: app).waitForExistence(timeout: 5))
+            XCTAssertTrue(up.waitForExistence(timeout: 5))
+            up.click()
+            XCTAssertTrue(self.row("Projects", in: app).waitForExistence(timeout: 5))
+            XCTAssertTrue(up.waitForNonExistence(timeout: 5))
         }
     }
 
