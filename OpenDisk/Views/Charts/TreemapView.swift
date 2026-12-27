@@ -41,6 +41,7 @@ struct TreemapView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .layoutPriority(2)
                     .help("Go up one level")
                     .accessibilityLabel("Go up one level")
                     .accessibilityIdentifier("treemap.up")
@@ -48,12 +49,7 @@ struct TreemapView: View {
                 TreemapTitle(name: volumeName ?? root.name, hasParent: volumeName == nil && parentName != nil)
                     .layoutPriority(1)
                 Spacer(minLength: 0)
-                Text(ByteFormatter.formatFileSize(root.size))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .contentTransition(reduceMotion ? .identity : .numericText(value: Double(root.size)))
-                    .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: root.size)
-                    .fixedSize()
+                TreemapSize(bytes: root.size)
             }
             .padding(.horizontal, 4)
             GeometryReader { proxy in
@@ -138,30 +134,68 @@ private struct TreemapTitle: View {
     @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        let trail = hover?.chartTrail ?? []
-        Text(title(trail))
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .accessibilityIdentifier("treemap.title")
+        let trail = hover?.chartDetail?.trail ?? []
+        HStack(spacing: 0) {
+            Text(current)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .layoutPriority(2)
+                .accessibilityIdentifier("treemap.title")
+            if !trail.isEmpty {
+                Text(path(trail))
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .accessibilityIdentifier("treemap.hoverTrail")
+            }
+        }
     }
 
-    private func title(_ trail: [String]) -> AttributedString {
-        let mark = direction == .rightToLeft ? "\u{2039} " : "\u{203A} "
-        func separator(_ text: String) -> AttributedString {
-            var separator = AttributedString(text)
-            separator.foregroundColor = Color.secondary.opacity(0.6)
-            return separator
-        }
+    private var mark: String { direction == .rightToLeft ? "\u{2039} " : "\u{203A} " }
+
+    private func separator(_ text: String) -> AttributedString {
+        var separator = AttributedString(text)
+        separator.foregroundColor = Color.secondary.opacity(0.6)
+        return separator
+    }
+
+    private var current: AttributedString {
         var current = AttributedString(name)
         current.font = .body.weight(.semibold)
-        var result = hasParent ? separator(mark) : AttributedString()
-        result += current
+        return hasParent ? separator(mark) + current : current
+    }
+
+    private func path(_ trail: [String]) -> AttributedString {
+        var result = AttributedString()
         for (index, part) in trail.enumerated() {
             var piece = AttributedString(part)
             if index < trail.count - 1 { piece.foregroundColor = .secondary }
             result += separator(" " + mark) + piece
         }
         return result
+    }
+}
+
+private struct TreemapSize: View {
+    let bytes: Int64
+
+    @Environment(ChartHover.self) private var hover: ChartHover?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if let detail = hover?.chartDetail {
+            let percent = String(format: "%.1f", detail.fraction * 100)
+            Text("\(ByteFormatter.formatFileSize(detail.bytes)) · \(percent)%")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize()
+        } else {
+            Text(ByteFormatter.formatFileSize(bytes))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .identity : .numericText(value: Double(bytes)))
+                .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: bytes)
+                .fixedSize()
+        }
     }
 }
 
@@ -265,8 +299,10 @@ private struct TreemapSurface: View {
                 var path: String?
                 if let top, top.kind != .synthetic, case .entry(let entry) = top.id { path = entry }
                 if hover?.chartPath != path { hover?.chartPath = path }
-                let trail = layout.tile(at: point).map(trail)
-                if hover?.chartTrail != trail { hover?.chartTrail = trail }
+                let detail = layout.tile(at: point).map {
+                    ChartHover.Detail(trail: trail(to: $0), bytes: $0.bytes, fraction: Double($0.bytes) / layout.total)
+                }
+                if hover?.chartDetail != detail { hover?.chartDetail = detail }
             case .ended:
                 pointer = nil
                 clearHover()
@@ -303,7 +339,7 @@ private struct TreemapSurface: View {
 
     private func clearHover() {
         if hover?.chartPath != nil { hover?.chartPath = nil }
-        if hover?.chartTrail != nil { hover?.chartTrail = nil }
+        if hover?.chartDetail != nil { hover?.chartDetail = nil }
     }
 
     private func trail(to tile: TreemapLayout.Tile) -> [String] {
