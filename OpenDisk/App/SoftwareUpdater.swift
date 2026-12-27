@@ -6,7 +6,7 @@ import Sparkle
 @MainActor
 enum SoftwareUpdater {
     static let controller = SPUStandardUpdaterController(
-        startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil
+        startingUpdater: !OpenDiskApp.isUnitTestHost, updaterDelegate: nil, userDriverDelegate: nil
     )
 }
 

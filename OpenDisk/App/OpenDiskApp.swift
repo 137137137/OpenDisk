@@ -5,6 +5,14 @@ import Sparkle
 
 @main
 struct OpenDiskApp: App {
+    static var isUnitTestHost: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        #else
+        false
+        #endif
+    }
+
     @AppStorage("fda_show_prompt_at_startup") private var showPromptAtStartup = true
     @State private var hasCheckedFullDiskAccess = false
 
@@ -21,8 +29,10 @@ struct OpenDiskApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .onAppear(perform: checkFullDiskAccessAtStartup)
+            if !Self.isUnitTestHost {
+                ContentView()
+                    .onAppear(perform: checkFullDiskAccessAtStartup)
+            }
         }
         .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)
