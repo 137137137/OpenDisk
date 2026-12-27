@@ -81,15 +81,17 @@ Or open `OpenDisk.xcodeproj` in Xcode and press Run.
 
 ## Compatibility checks
 
-OpenDisk supports macOS 14 and later. [OpenDisk CI](.github/workflows/macos.yml) runs on every pull request and every push to `main`:
+OpenDisk supports macOS 14 and later. [OpenDisk CI](.github/workflows/macos.yml) runs on pull requests and pushes to `main`.
 
 - It builds both Release apps (direct download and Mac App Store) for Apple Silicon and Intel with a macOS 14.0 deployment target. Code that uses an API newer than macOS 14 without an availability check fails this build.
 - It checks that both app bundles and each executable architecture still declare macOS 14.0 as their minimum.
 - It runs the unit tests on macOS 27 and on macOS 15, the oldest macOS that GitHub hosts.
+- It exercises navigation, search, selection, the Collector, and scan cancellation on macOS 26 using temporary files.
+- It reports [Release benchmarks](docs/benchmarks.md) separately from the `macOS compatibility` check.
 
 [GitHub retired its macOS 14 runners](https://github.blog/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/), so nothing runs on Sonoma itself. Testing there still needs a Mac or VM running Sonoma.
 
-To run the same checks locally from the repository root:
+Run the builds and headless unit tests from the repository root.
 
 ```sh
 bash .github/ci/build-macos.sh
@@ -108,6 +110,8 @@ swift test --no-parallel
 ## Contributing
 
 Bug reports and pull requests are welcome. For bigger changes, open an issue first so we can agree on the approach.
+
+See the [architecture guide](docs/architecture.md) for design decisions and the [benchmark guide](docs/benchmarks.md) for measuring a change.
 
 To report a security problem, please follow the [security policy](SECURITY.md) instead of opening a public issue.
 

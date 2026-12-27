@@ -48,9 +48,37 @@ jobs:
       - name: Run unit tests
         run: swift test --no-parallel
 
+  ui:
+    name: Fixture UI tests on macOS 26
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run the UI suite serially
+        run: |
+          xcodebuild -project OpenDisk.xcodeproj -scheme OpenDisk -configuration Debug \
+            -destination "platform=macOS,arch=$(uname -m)" -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= SWIFT_EMIT_LOC_STRINGS=NO \
+            -parallel-testing-enabled NO -only-testing:OpenDiskUITests test
+
+  benchmarks:
+    name: Release benchmarks
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Measure synthetic workloads
+        env:
+          OPENDISK_BENCHMARKS: '1'
+        run: swift test -c release --no-parallel --filter OpenDiskBenchmarks
+
   compatibility:
     name: macOS compatibility
-    needs: [build, test-oldest]
+    needs: [build, test-oldest, ui]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -59,4 +87,5 @@ jobs:
         env:
           BUILD: ${{ needs.build.result }}
           TEST: ${{ needs.test-oldest.result }}
-        run: test "$BUILD" = success && test "$TEST" = success
+          UI: ${{ needs.ui.result }}
+        run: test "$BUILD" = success && test "$TEST" = success && test "$UI" = success
