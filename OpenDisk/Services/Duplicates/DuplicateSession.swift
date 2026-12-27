@@ -18,6 +18,7 @@ final class DuplicateSession {
     private var state: State = .idle
     private(set) var version = 0
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var hidden: (path: String, groups: [DuplicateGroup])?
 
     var path: String? {
         switch state {
@@ -42,6 +43,11 @@ final class DuplicateSession {
     }
 
     func start(tree: FileTree, node: FileTree.NodeID, path: String) {
+        if let hidden, hidden.path == path {
+            clear()
+            state = .completed(path, hidden.groups)
+            return
+        }
         clear()
         state = .running(path, DuplicateSearchProgress())
         let version = version
@@ -69,9 +75,22 @@ final class DuplicateSession {
         }
     }
 
+    func hide() {
+        let shown: (path: String, groups: [DuplicateGroup])?
+        if case .completed(let path, let groups) = state { shown = (path, groups) } else { shown = nil }
+        clear()
+        hidden = shown
+    }
+
+    func wait(for path: String) {
+        clear()
+        state = .running(path, DuplicateSearchProgress())
+    }
+
     func clear() {
         task?.cancel()
         task = nil
+        hidden = nil
         state = .idle
         version &+= 1
     }

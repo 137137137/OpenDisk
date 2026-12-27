@@ -104,6 +104,6 @@ extension DiskAnalysisView {
     func exitDuplicates() {
         guard showsDuplicates else { return }
         selection.reset()
-        analyzer.duplicates.clear()
+        analyzer.duplicates.hide()
     }
 }

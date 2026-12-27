@@ -500,7 +500,7 @@ struct DiskAnalyzerDuplicateTests {
         }
     }
 
-    @Test("finds duplicates in the scanned folder and clears them on the next scan")
+    @Test("finds duplicates in the scanned folder and checks again after the next scan")
     func findsAndClears() async throws {
         try await withScratchFolder { folder in
             let content = randomBytes(1_200_000)
@@ -536,6 +536,11 @@ struct DiskAnalyzerDuplicateTests {
 
             analyzer.findDuplicates(in: folder.path)
             await analyzer.scanDirectory(folder.path)
+            #expect(analyzer.duplicates.path == folder.path)
+            await waitUntil { !analyzer.duplicates.isRunning }
+            #expect(analyzer.duplicates.groups.map { $0.files.map(\.path) } == [[b, a]])
+
+            analyzer.cancelCurrentScan()
             #expect(analyzer.duplicates.path == nil)
             #expect(analyzer.duplicates.groups.isEmpty)
             #expect(!analyzer.duplicates.isRunning)

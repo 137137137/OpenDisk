@@ -28,6 +28,7 @@ final class DiskAnalyzer {
     private(set) var isPreparingDirectory = false
     private(set) var cacheEntries: [CollectedFile] = []
     private var snapshot: ScanResult?
+    @ObservationIgnored private var duplicatesToReopen: String?
     private var resultIsPartial = false
     @ObservationIgnored private var displayTask: Task<Void, Never>?
     @ObservationIgnored private var chartTask: Task<Void, Never>?
@@ -59,9 +60,14 @@ final class DiskAnalyzer {
     func startScan(
         _ path: String, prepare: @escaping @MainActor () async -> Bool = { true }
     ) -> Task<Void, Never> {
+        let reopened = snapshot?.rootPath == path ? duplicates.path : nil
         cancelRelatedWork()
         if snapshot?.rootPath != path {
             clearSnapshot(at: path)
+        }
+        if let reopened {
+            duplicates.wait(for: reopened)
+            duplicatesToReopen = reopened
         }
         return scan.start(path: path, prepare: prepare) { [weak self] update in
             guard let self else { return }
@@ -69,6 +75,8 @@ final class DiskAnalyzer {
             case .cancelled:
                 self.cancelRelatedWork()
             case .failed:
+                self.duplicatesToReopen = nil
+                self.duplicates.clear()
                 self.search.reset()
                 self.clearSnapshot(at: path)
             case .started:
@@ -86,6 +94,10 @@ final class DiskAnalyzer {
             case .finished(let result):
                 self.awaitingCompletion = true
                 self.receive(result, partial: false)
+                if let reopened = self.duplicatesToReopen {
+                    self.duplicatesToReopen = nil
+                    if self.duplicates.path == reopened, !self.findDuplicates(in: reopened) { self.duplicates.clear() }
+                }
             }
         }
     }
@@ -108,6 +120,7 @@ final class DiskAnalyzer {
 
     private func cancelRelatedWork() {
         awaitingCompletion = false
+        duplicatesToReopen = nil
         skeletonTask?.cancel()
         skeletonTask = nil
         cancelDisplay()
@@ -325,9 +338,11 @@ final class DiskAnalyzer {
         scan.state == .completed && !resultIsPartial && snapshot != nil && currentLocation.filePath != nil
     }
 
-    func findDuplicates(in path: String) {
-        guard canFindDuplicates, let snapshot, let node = nodeID(forPath: path) else { return }
+    @discardableResult
+    func findDuplicates(in path: String) -> Bool {
+        guard canFindDuplicates, let snapshot, let node = nodeID(forPath: path) else { return false }
         duplicates.start(tree: snapshot.tree, node: node, path: path)
+        return true
     }
 
     func updateSearch(query: String, scope: SearchScope, excluding paths: Set<String> = []) {
