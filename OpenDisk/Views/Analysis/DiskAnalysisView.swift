@@ -15,7 +15,7 @@ struct DiskAnalysisView: View {
     @Environment(\.requestReview) private var requestReview
     @State private var pendingReveal: String?
     @State private var analyzer: DiskAnalyzer
-    @State private var collector = Collector()
+    @State private var collector: Collector
     @State private var drag = CollectorDrag()
     private var currentPath: String { analyzer.currentPath }
     @State private var history = NavigationHistory()
@@ -46,6 +46,8 @@ struct DiskAnalysisView: View {
         rootName: String = String(localized: "Computer"),
         totalUsedSpace: Int64 = 0,
         navigationRequest: NavigationRequest? = nil,
+        analyzer: DiskAnalyzer? = nil,
+        collector: Collector = Collector(),
         onScanFinished: @escaping () -> Void = {}
     ) {
         self.rootPath = rootPath
@@ -53,7 +55,8 @@ struct DiskAnalysisView: View {
         self.navigationRequest = navigationRequest
         self.onScanFinished = onScanFinished
         self.totalUsedDiskSpace = totalUsedSpace
-        self._analyzer = State(initialValue: DiskAnalyzer(rootPath: rootPath))
+        self._analyzer = State(initialValue: analyzer ?? DiskAnalyzer(rootPath: rootPath))
+        self._collector = State(initialValue: collector)
     }
 
     var body: some View {
@@ -83,6 +86,7 @@ struct DiskAnalysisView: View {
             ToolbarItem(placement: .navigation) {
                 ControlGroup {
                     Button("Back", systemImage: "chevron.backward", action: goBack)
+                        .accessibilityIdentifier("analysis.back")
                         .keyboardShortcut("[", modifiers: .command)
                         .disabled(parentPath == nil && !showsDuplicates)
                         .help("Go up one level (⌘[ or ⌘↑)")
@@ -105,6 +109,7 @@ struct DiskAnalysisView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Refresh", systemImage: "arrow.clockwise", action: rescanFromTop)
+                .accessibilityIdentifier("analysis.refresh")
                 .keyboardShortcut("r", modifiers: .command)
                 .help("Rescan from the top level")
             }

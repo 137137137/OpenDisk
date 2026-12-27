@@ -1,27 +1,130 @@
 import XCTest
 
+#if DEBUG
+@MainActor
 final class OpenDiskUITests: XCTestCase {
-    override func setUpWithError() throws {
+    private func withFixture(
+        pause: Bool = false, _ test: (XCUIApplication, URL) throws -> Void
+    ) throws {
         continueAfterFailure = false
+        let id = UUID().uuidString
+        let root = URL(fileURLWithPath: "/private/tmp/OpenDiskUITests-\(id)", isDirectory: true)
+        let manager = FileManager.default
+        try manager.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? manager.removeItem(at: root) }
+        try manager.createDirectory(at: root.appendingPathComponent("Projects"), withIntermediateDirectories: false)
+        try Data(repeating: 1, count: 262144).write(to: root.appendingPathComponent("large.bin"))
+        try Data(repeating: 2, count: 65536).write(to: root.appendingPathComponent("notes.txt"))
+        try Data(repeating: 3, count: 8192).write(to: root.appendingPathComponent("Projects/needle.txt"))
+
+        let app = XCUIApplication()
+        app.launchEnvironment["OPENDISK_UI_TEST_ID"] = id
+        app.launchEnvironment["OPENDISK_PAUSE_FIRST_SCAN"] = pause ? "1" : "0"
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-inspector_visible", "YES"]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(row(pause ? "Pending" : "large.bin", in: app).waitForExistence(timeout: 15))
+        try test(app, root)
     }
 
-    @MainActor
-    func testAppLaunchesAndShowsMainWindow() throws {
-        let app = XCUIApplication()
-        app.launch()
+    private func row(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "analysis.row.\(name)").firstMatch
+    }
 
-        XCTAssertTrue(
-            app.wait(for: .runningForeground, timeout: 30),
-            "App should reach the foreground after launch"
-        )
-        XCTAssertTrue(
-            app.windows.firstMatch.waitForExistence(timeout: 30),
-            "Main window should appear after launch"
-        )
+    private func collectLargest(in app: XCUIApplication) {
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.delete, modifierFlags: .command)
+        XCTAssertTrue(app.buttons["collector.delete"].waitForExistence(timeout: 5))
+        XCTAssertTrue(row("large.bin", in: app).waitForNonExistence(timeout: 5))
+    }
 
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Launch"
-        attachment.lifetime = .deleteOnSuccess
-        add(attachment)
+    func testWindowShowsScannedFixture() throws {
+        try withFixture { app, _ in
+            XCTAssertTrue(self.row("Projects", in: app).exists)
+            XCTAssertTrue(self.row("notes.txt", in: app).exists)
+            XCTAssertFalse(self.row("needle.txt", in: app).exists)
+        }
+    }
+
+    func testNavigateAndReturn() throws {
+        try withFixture { app, _ in
+            self.row("Projects", in: app).doubleClick()
+            XCTAssertTrue(self.row("needle.txt", in: app).waitForExistence(timeout: 5))
+            app.descendants(matching: .any).matching(identifier: "analysis.back").firstMatch.click()
+            XCTAssertTrue(self.row("Projects", in: app).waitForExistence(timeout: 5))
+        }
+    }
+
+    func testSearchAndClear() throws {
+        try withFixture { app, _ in
+            app.typeKey("f", modifierFlags: .command)
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.click()
+            search.typeText("needle")
+            XCTAssertTrue(self.row("needle.txt", in: app).waitForExistence(timeout: 5))
+            XCTAssertFalse(self.row("large.bin", in: app).exists)
+            search.typeKey("a", modifierFlags: .command)
+            search.typeKey(.delete, modifierFlags: [])
+            XCTAssertTrue(self.row("large.bin", in: app).waitForExistence(timeout: 5))
+        }
+    }
+
+    func testExtendKeyboardSelection() throws {
+        try withFixture { app, _ in
+            app.typeKey(.downArrow, modifierFlags: [])
+            app.typeKey(.downArrow, modifierFlags: .shift)
+            app.typeKey(.delete, modifierFlags: .command)
+            XCTAssertTrue(app.buttons["collector.delete"].waitForExistence(timeout: 5))
+            XCTAssertTrue(self.row("notes.txt", in: app).waitForNonExistence(timeout: 5))
+            XCTAssertFalse(self.row("large.bin", in: app).exists)
+            XCTAssertTrue(self.row("Projects", in: app).exists)
+        }
+    }
+
+    func testAddAndRemoveFromCollector() throws {
+        try withFixture { app, _ in
+            self.collectLargest(in: app)
+            app.buttons["collector.delete"].hover()
+            let remove = app.buttons["collector.remove.large.bin"]
+            XCTAssertTrue(remove.waitForExistence(timeout: 5))
+            remove.click()
+            XCTAssertTrue(self.row("large.bin", in: app).waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["collector.delete"].exists)
+        }
+    }
+
+    func testUndoCollection() throws {
+        try withFixture { app, _ in
+            self.collectLargest(in: app)
+            app.typeKey("z", modifierFlags: .command)
+            XCTAssertTrue(self.row("large.bin", in: app).waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["collector.delete"].exists)
+        }
+    }
+
+    func testCancelDeletionKeepsSelectionAndFile() throws {
+        try withFixture { app, root in
+            self.collectLargest(in: app)
+            app.buttons["collector.delete"].click()
+            let cancel = app.buttons["Cancel"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.click()
+            XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["collector.delete"].exists)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("large.bin").path))
+            app.typeKey("z", modifierFlags: .command)
+            XCTAssertTrue(self.row("large.bin", in: app).waitForExistence(timeout: 5))
+        }
+    }
+
+    func testRefreshCancelsAndReplacesActiveScan() throws {
+        try withFixture(pause: true) { app, _ in
+            app.buttons["analysis.refresh"].click()
+            XCTAssertTrue(self.row("large.bin", in: app).waitForExistence(timeout: 10))
+            XCTAssertFalse(self.row("Pending", in: app).exists)
+        }
     }
 }
+#endif

@@ -604,4 +604,42 @@ struct DiskAnalyzerTests {
         #expect(analyzer.rootItems.last?.name == "image9999")
         #expect(analyzer.completionVersion == 1)
     }
+
+    #if DEBUG
+    @Test("the UI fixture waits for cancellation before traversing the replacement scan")
+    func fixtureRescan() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data(repeating: 1, count: 8192).write(to: root.appendingPathComponent("visible.bin"))
+
+        let scanner = UITestScanner(root: root.path, pauseFirstScan: true)
+        let analyzer = DiskAnalyzer(rootPath: root.path, scanner: scanner, skeleton: { _ in nil })
+        defer { analyzer.cancelCurrentScan() }
+        let pending = analyzer.startScan(root.path)
+        await waitUntil { analyzer.rootItems.first?.name == "Pending" }
+        try #require(analyzer.rootItems.first?.name == "Pending")
+        analyzer.startScan(root.path)
+        await waitUntil { analyzer.scan.state == .completed }
+        #expect(pending.isCancelled)
+        #expect(analyzer.completionVersion == 1)
+        #expect(analyzer.rootItems.map(\.name) == ["visible.bin"])
+    }
+    #endif
+
+    @Test("completion counts only reachable items even after higher progress estimates")
+    func completedScanExcludesDetachedNodes() async {
+        let root = "/Volumes/Test"
+        var tree = FileTree(rootName: root)
+        let removed = tree.addNode(name: "old", parent: 0, size: 0, isDirectory: true)
+        tree.addNode(name: "gone", parent: removed, size: 8000, isDirectory: false)
+        tree.addNode(name: "visible", parent: 0, size: 4096, isDirectory: false)
+        tree.removeChild(named: "old", of: 0)
+        tree.rollUpDirectorySizes()
+        let scanner = FakeScanner(result: ScanResult(rootPath: root, tree: tree))
+        let analyzer = DiskAnalyzer(scanner: scanner, skeleton: { _ in nil })
+        await analyzer.scanDirectory(root)
+        #expect(analyzer.scan.progress.itemsScanned == 1)
+        #expect(analyzer.scan.progress.scannedBytes == 4096)
+    }
 }

@@ -185,6 +185,7 @@ struct FolderRowView: View {
         .contextMenu { menuContent }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("analysis.row.\(item.name)")
         .accessibilityAction { onOpen() }
         .accessibilityActions { accessibilityMenuActions }
     }

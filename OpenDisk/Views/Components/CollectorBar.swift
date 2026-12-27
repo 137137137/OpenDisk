@@ -209,6 +209,7 @@ struct CollectorBar: View {
                 confirmationRevision = collector.revision
                 showConfirm = true
             }
+            .accessibilityIdentifier("collector.delete")
             .disabled(collector.isEmpty || collector.isDeleting)
         }
     }

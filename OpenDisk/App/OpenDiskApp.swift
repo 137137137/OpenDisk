@@ -5,9 +5,9 @@ import Sparkle
 
 @main
 struct OpenDiskApp: App {
-    static var isUnitTestHost: Bool {
+    static var isTestHost: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestFixture.requested
         #else
         false
         #endif
@@ -29,7 +29,12 @@ struct OpenDiskApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if !Self.isUnitTestHost {
+            #if DEBUG
+            if UITestFixture.requested {
+                UITestFixture()
+            }
+            #endif
+            if !Self.isTestHost {
                 ContentView()
                     .onAppear(perform: checkFullDiskAccessAtStartup)
             }

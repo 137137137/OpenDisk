@@ -59,6 +59,7 @@ struct CollectedRow: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("collector.remove.\(file.name)")
             .help("Remove from Collector")
             .accessibilityLabel(Text("Remove “\(file.name)” from Collector"))
 
