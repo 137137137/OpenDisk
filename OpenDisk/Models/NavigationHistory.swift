@@ -1,5 +1,9 @@
 import Foundation
 
+/// Tracks the forward route while Back follows the current folder's parent up to the scan root.
+///
+/// Call `didGoBack(from:)` after a successful move to the parent so Forward can
+/// reopen the location just left.
 struct NavigationHistory: Equatable, Sendable {
     private(set) var forwardStack: [String] = []
 
@@ -22,6 +26,7 @@ struct NavigationHistory: Equatable, Sendable {
         forwardStack.popLast()
     }
 
+    /// Consumes the next forward destination if it matches, or clears the route when navigation branches.
     mutating func didNavigate(to path: String) {
         if forwardStack.last == path {
             forwardStack.removeLast()

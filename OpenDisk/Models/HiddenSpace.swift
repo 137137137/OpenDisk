@@ -1,5 +1,9 @@
 import Foundation
 
+/// Identifies a filesystem entry, a virtual storage row or an unrecognized identifier.
+///
+/// Use `id` for navigation and row identity. Only `filePath` supplies a path for
+/// filesystem operations. Virtual identifiers stay stable across language changes.
 enum StorageLocation: Hashable, Codable, Sendable {
     case file(String)
     case purgeableSpace

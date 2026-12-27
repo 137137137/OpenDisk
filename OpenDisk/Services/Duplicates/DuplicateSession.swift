@@ -2,6 +2,10 @@ import Foundation
 import Observation
 import OSLog
 
+/// Publishes progress and results for one duplicate search at a time.
+///
+/// Starting a new search cancels the previous task. Clearing or completing a search
+/// advances its version so queued progress callbacks cannot overwrite newer state.
 @MainActor
 @Observable
 final class DuplicateSession {

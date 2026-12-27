@@ -1,5 +1,9 @@
 import Foundation
 
+/// Stores a filesystem snapshot in parallel arrays linked by integer node IDs.
+///
+/// Removing a subtree detaches it without moving other nodes. Compaction can renumber
+/// survivors, so resolve paths again before reusing a selection in another snapshot.
 struct FileTree: Sendable {
     typealias NodeID = Int32
     static let rootID: NodeID = 0
@@ -233,12 +237,18 @@ struct FileTree: Sendable {
         }
     }
 
+    /// The number of allocated slots, including the root and detached nodes.
     var nodeCount: Int { nodes.count }
 
+    /// The number of nodes connected to the root, including the root itself.
+    ///
+    /// Rollup and compaction cache this value. Changes to child links invalidate it.
+    /// - Complexity: O(1) with a cached count, otherwise O(n) in allocated slots.
     var reachableNodeCount: Int {
         cachedReachableNodeCount ?? reachabilityBitmap().count(where: { $0 })
     }
 
+    /// The number of reachable files and folders below the root, used for completed scan totals.
     var itemCount: Int { reachableNodeCount - 1 }
 
     func name(of id: NodeID) -> String { names[Int(id)] }
@@ -371,6 +381,9 @@ struct FileTree: Sendable {
         return visited
     }
 
+    /// Reclaims detached nodes once their share of allocated slots reaches the threshold.
+    ///
+    /// - Returns: Whether the tree was compacted. If true, discard all previously held node IDs.
     @discardableResult
     mutating func compactIfFragmented(minimumFraction: Double = 0.25) -> Bool {
         let reachable = reachabilityBitmap()
@@ -424,6 +437,9 @@ struct FileTree: Sendable {
         hardLinks = newHardLinks
     }
 
+    /// Recomputes directory sizes from reachable descendants, visiting children before parents.
+    ///
+    /// Normalize hard links first when a scan has changed which links are reachable.
     mutating func rollUpDirectorySizes() {
         let count = nodes.count
         var visited = [Bool](repeating: false, count: count)

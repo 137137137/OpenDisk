@@ -2,6 +2,10 @@ import Darwin
 import Foundation
 import OSLog
 
+/// Stores snapshots by scan root and exclusions.
+///
+/// A valid header identifies the root and device. It does not guarantee that the tree
+/// can be decoded or that filesystem event history still covers the snapshot.
 enum ScanCache {
     struct Header: Sendable {
         let eventID: UInt64

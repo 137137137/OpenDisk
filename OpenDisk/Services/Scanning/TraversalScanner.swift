@@ -1,6 +1,10 @@
 import Darwin
 import Foundation
 
+/// Traverses directories with a bounded pool of workers that prioritize the focused subtree.
+///
+/// Workers share a set of device and file ID pairs. The first encounter with a hard-linked
+/// file contributes its allocated size, while later links retain their names and metadata.
 enum TraversalScanner {
     static var subtreeWorkerCount: Int {
         min(5, max(3, ProcessInfo.processInfo.activeProcessorCount / 4))
@@ -51,6 +55,10 @@ enum TraversalScanner {
             }
         }
 
+        /// Takes the next directory or retires this worker when both stacks are empty.
+        ///
+        /// The last worker to retire resumes the scan. Other active workers can still discover
+        /// and enqueue subdirectories after a worker retires.
         func pop() -> WorkItem? {
             let focus = focus?.snapshot
             let (item, finished) = guarded.withLock { state -> (WorkItem?, CheckedContinuation<Void, Never>?) in
@@ -65,6 +73,9 @@ enum TraversalScanner {
             return item
         }
 
+        /// Enqueues discovered directories and reserves capacity for additional workers.
+        ///
+        /// - Returns: The exact number of new workers the caller must launch.
         func push(_ items: [WorkItem]) -> Int {
             guard !items.isEmpty else { return 0 }
             let focus = focus?.snapshot
@@ -88,6 +99,10 @@ enum TraversalScanner {
         }
     }
 
+    /// Builds a tree of file allocations before directory sizes are rolled up.
+    ///
+    /// Workers poll `isCancelled` between directories. Cancellation can return a partial tree.
+    /// Callers should check cancellation before using the result as a complete scan.
     static func scan(
         path: String,
         rootName: String,

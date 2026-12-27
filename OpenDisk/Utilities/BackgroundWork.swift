@@ -9,6 +9,10 @@ final class CancellationFlag: Sendable {
     }
 }
 
+/// Runs synchronous work with cancellation checks before and after the operation.
+///
+/// Long-running operations must also check cancellation inside their own loops.
+/// Cancellation cannot interrupt a blocking filesystem call.
 #if compiler(>=6.2)
 @concurrent
 #endif

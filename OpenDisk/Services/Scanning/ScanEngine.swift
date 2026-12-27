@@ -25,6 +25,10 @@ private final class PartialResultAssembler: Sendable {
     }
 }
 
+/// Builds a scan snapshot by replaying reliable filesystem changes or traversing the volume.
+///
+/// An older cached tree may be shown while a full scan runs. Only the returned result
+/// represents the completed scan.
 final class ScanEngine: DiskScanning {
     private static let progressInterval: Duration = .milliseconds(33)
     private static let minPartialSnapshotInterval: Duration = .milliseconds(500)

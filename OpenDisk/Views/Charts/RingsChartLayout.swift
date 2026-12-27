@@ -1,6 +1,10 @@
 import CoreGraphics
 import Foundation
 
+/// Computes ring segments shared by drawing and hit testing.
+///
+/// Child angles are relative to the parent sweep. Segments below the minimum angle
+/// are omitted from both rendering and selection.
 enum RingsChartLayout {
     static let itemMinAngle = 0.03
     static let continuedEdgeWidth: CGFloat = 3

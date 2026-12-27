@@ -2,6 +2,10 @@ import AppKit
 import Foundation
 import Observation
 
+/// Manages saved folder grants and active security-scoped URLs for sandboxed scans.
+///
+/// A saved bookmark can outlive an access session. Multiple paths under the same grant
+/// share one active URL, with no per-caller reference count.
 @MainActor
 @Observable
 final class ScanAccess {
@@ -30,6 +34,9 @@ final class ScanAccess {
         }
     }
 
+    /// Checks for a saved bookmark at this exact path.
+    ///
+    /// A child of a granted folder can still be accessible when this returns `false`.
     func isGranted(_ path: String) -> Bool { bookmarks[path] != nil }
 
     func requestGrant(startingAt startURL: URL? = nil, suggestedName: String? = nil) -> Grant? {
@@ -94,6 +101,10 @@ final class ScanAccess {
         return true
     }
 
+    /// Activates the most specific saved grant covering the path, reusing an open scope if possible.
+    ///
+    /// - Returns: `true` outside the sandbox or when access is active. A missing grant,
+    ///   cancelled or timed-out lookup, or failed activation can return `false`.
     @discardableResult
     func beginAccessWithoutBlocking(toPath path: String) async -> Bool {
         guard Self.isSandboxed else { return true }
@@ -128,6 +139,9 @@ final class ScanAccess {
         return ResolvedBookmark(url: url, isStale: stale)
     }
 
+    /// Closes the most specific active scope covering the path and leaves its bookmark saved.
+    ///
+    /// Call only when all scans sharing that scope have finished using it.
     func endAccess(toPath path: String) {
         guard let root = Self.longestRoot(containing: path, in: accessing.keys),
               let url = accessing[root] else { return }

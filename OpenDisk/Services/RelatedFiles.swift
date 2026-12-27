@@ -62,6 +62,11 @@ enum RelatedFiles {
         infoPlist(ofBundleAt: path)?["CFBundleIdentifier"] as? String
     }
 
+    /// Suggests files associated with an app by bundle identifiers, names and entitlements.
+    ///
+    /// Discovery skips apps with another detected installation and lists restricted paths
+    /// separately. A match can contain user documents or shared data, so the user must
+    /// review suggestions before adding them to the Collector.
     static func discover(appAt appPath: String) -> Discovery {
         guard let info = infoPlist(ofBundleAt: appPath),
               let bundleID = info["CFBundleIdentifier"] as? String, !bundleID.isEmpty,
@@ -163,6 +168,10 @@ enum RelatedFiles {
         return path
     }
 
+    /// Estimates allocated bytes per path without descending into mounted volumes.
+    ///
+    /// Unreadable entries can contribute zero bytes. Separate paths to the same hard-linked
+    /// file can contribute more than once.
     static func measure(_ paths: [String]) async -> [String: Int64] {
         await withTaskGroup(of: (String, Int64).self) { group in
             var sizes: [String: Int64] = [:]

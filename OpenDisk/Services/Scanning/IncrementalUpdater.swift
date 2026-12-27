@@ -2,6 +2,10 @@ import Darwin
 import Foundation
 
 enum IncrementalUpdater {
+    /// Reconciles a cached tree with filesystem changes in place.
+    ///
+    /// - Returns: Whether replay completed consistently. On failure or cancellation the tree
+    ///   may already be partially updated. Discard it and run a full scan if still requested.
     static func apply(
         _ changes: FSEventsChangeJournal.Changes,
         to tree: borrowing Mutex<FileTree>,

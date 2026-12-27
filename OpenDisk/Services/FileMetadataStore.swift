@@ -18,6 +18,10 @@ final class FileMetadataStore {
         pathsWithLastOpenedDate.removeAll()
     }
 
+    /// Loads missing metadata for real file paths, fetching last-opened dates only on request.
+    ///
+    /// A later request for dates can refresh a cached entry. Clearing the store or publishing
+    /// another batch changes the version and invalidates any outstanding reads.
     func load(_ items: [FolderItem], includingLastOpenedDate: Bool) async {
         let current = version
         let existing = metadataByPath

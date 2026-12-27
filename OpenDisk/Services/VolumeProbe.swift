@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 
+/// Shares pending filesystem calls so an unresponsive volume does not consume a thread per request.
 final class VolumeProbe: Sendable {
     typealias Spawn = @Sendable (@escaping @Sendable () -> Void) -> Void
 
@@ -26,6 +27,10 @@ final class VolumeProbe: Sendable {
         calls.withLock { $0.count }
     }
 
+    /// Waits for a shared operation, measuring the timeout from when the first caller started it.
+    ///
+    /// Callers sharing a key must request the same operation and result type. Cancelling or
+    /// timing out a waiter leaves the blocking call running for the other waiters.
     func run<T: Sendable>(
         _ key: String,
         timeout: Duration?,

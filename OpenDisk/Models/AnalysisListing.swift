@@ -1,5 +1,9 @@
 import Foundation
 
+/// Prepares visible rows and their path indices from directory, search or duplicate results.
+///
+/// Collected paths are filtered out. Duplicate groups remain visible only when they
+/// still have multiple files and reclaimable space.
 struct AnalysisListing: Sendable {
     enum Mode {
         case directory, search, duplicates
@@ -32,6 +36,10 @@ struct AnalysisListing: Sendable {
     var maximumSize: Int64 = 0
     var indices: [String: Int] = [:]
 
+    /// Checks whether these rows belong to the current location, mode and result version.
+    ///
+    /// Compare the full `request` before publishing asynchronous work. This check alone
+    /// ignores changes to sorting, metadata, collected paths and column visibility.
     func matches(path: String, mode: Mode, version: Int) -> Bool {
         request?.path == path && request?.mode == mode && request?.version == version
     }

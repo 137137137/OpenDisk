@@ -18,6 +18,10 @@ enum ScanEvent: Sendable {
     case partial(PartialScanResult)
 }
 
+/// Supplies a final tree and optional intermediate snapshots for a scan session.
+///
+/// Intermediate snapshots are ordered by their sequence number within one request.
+/// Callers must ignore events arriving after cancellation or completion.
 protocol DiskScanning: Sendable {
     func scan(
         path: String,

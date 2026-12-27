@@ -2,6 +2,10 @@ import Foundation
 import Observation
 import OSLog
 
+/// Owns one scan request from access preparation through its final progress update.
+///
+/// A generation rejects callbacks from previous requests. Sequence numbers reject
+/// out-of-order partial trees within the current request.
 @MainActor
 @Observable
 final class ScanSession {
@@ -40,6 +44,7 @@ final class ScanSession {
         if state == .scanning { scanner.focus(on: path) }
     }
 
+    /// Invalidates the request before cancelling its task, including a pending availability check.
     func cancel() {
         generation &+= 1
         task?.cancel()

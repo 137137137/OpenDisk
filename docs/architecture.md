@@ -2,6 +2,8 @@
 
 OpenDisk is a SwiftUI app. Each analysis view owns a scan, a selection, and a collection of files awaiting review. The direct download and Mac App Store builds share this code.
 
+For individual API contracts, Option-click a symbol in Xcode to read its DocC documentation. Start with `FileTree`, `ScanSession`, or `FileDisposal`.
+
 ## Where a scan goes
 
 Arrows show which component starts the work. The scanner publishes progress, partial trees, and a final snapshot back to the view through the scan session.
@@ -58,7 +60,7 @@ Search, duplicate detection, and directory preparation can finish after the user
 
 ### Bound search memory and use one ordering
 
-[SearchIndex](../OpenDisk/Services/Search/SearchIndex.swift) counts every match but keeps only the best 500 per partition, then merges them into a bounded heap. Rank by size descending, filename ascending, then full path ascending.
+[SearchIndex](../OpenDisk/Services/Search/SearchIndex.swift) excludes collected paths before counting and ranking matches. Each partition keeps its best 500, then merges them into a bounded heap. Rank by size descending, filename ascending, then full path ascending.
 
 Apply that order when admitting candidates, merging partitions, and rendering results. Sorting only at the end cannot recover a better candidate discarded earlier. See the [cutoff test](../OpenDiskTests/SearchIndexTests.swift).
 
@@ -66,7 +68,9 @@ Apply that order when admitting candidates, merging partitions, and rendering re
 
 [StorageLocation](../OpenDisk/Models/HiddenSpace.swift) distinguishes files from virtual rows. Only real paths can become disposal targets. Collecting files is undoable. Confirming disposal binds the chosen method to a specific collection revision.
 
-[FileSnapshot](../OpenDisk/Services/FileSnapshot.swift) records identity and regular-file metadata. Disposal rechecks protected paths, the target, and any copy marked for preservation. Only successful targets leave the collection. Cancellation stops subsequent operations.
+[FileSnapshot](../OpenDisk/Services/FileSnapshot.swift) records identity and regular-file metadata. “Keep This Copy” protects both sides of each comparison. A folder that replaces collected children inherits all their checks. If either file changes, disposal skips that target. [Duplicate tests](../OpenDiskTests/DuplicateFinderTests.swift) exercise this across nested folders.
+
+Only successful targets leave the collection. Cancellation stops subsequent operations. Failed targets retain their error messages for review.
 
 These checks cannot make a path-based filesystem operation atomic. Processed bytes describe the items handled. Actual free space can differ because of Trash, snapshots, and shared storage.
 

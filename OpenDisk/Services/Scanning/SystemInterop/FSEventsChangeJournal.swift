@@ -55,6 +55,12 @@ enum FSEventsChangeJournal {
         }
     }
 
+    /// Replays filesystem events under a root since the cached snapshot's event ID.
+    ///
+    /// - Returns: A change set with separate lists for directory updates and recursive rescans.
+    ///   An empty set means replay finished with no relevant events. A `nil` result means
+    ///   replay was cancelled, incomplete, or unreliable. Fall back to traversal if the scan
+    ///   is still active.
     static func changes(
         since eventID: UInt64, under rootPath: String, timeout: TimeInterval
     ) async -> Changes? {

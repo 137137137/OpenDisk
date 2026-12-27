@@ -48,6 +48,14 @@ final class FileDragSource: NSObject, NSDraggingSource {
     private var onEnd: ((NSDragOperation) -> Void)?
     private(set) var activeFiles: [CollectedFile]?
 
+    /// Starts a drag from the current mouse event and retains the selection for in-app drops.
+    ///
+    /// - Parameters:
+    ///   - files: The full selection, including entries beyond the preview image limit.
+    ///   - exportsFileURLs: Set to `false` for Collector drags to keep file URLs off
+    ///     the pasteboard. Virtual rows never export URLs.
+    ///   - onEnd: Receives the final drag operation, or an empty mask on cancellation.
+    /// - Returns: Whether a session started. Only a started session calls `onEnd`.
     @discardableResult
     func begin(
         _ files: [CollectedFile],
@@ -188,6 +196,10 @@ extension View {
     }
 }
 
+/// Accepts drops from OpenDisk's active drag session.
+///
+/// The registered pasteboard types allow AppKit to deliver drag events. The file list
+/// comes from ``FileDragSource`` so an external drag cannot supply Collector targets.
 struct InAppFileDropTarget: NSViewRepresentable {
     let onTargetChange: (Bool) -> Void
     let perform: ([CollectedFile], CGPoint) -> Bool

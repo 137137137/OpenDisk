@@ -25,6 +25,10 @@ enum DirectoryReadResult {
     case unreadable
 }
 
+/// Reads directory metadata in batches using a reusable buffer.
+///
+/// Use one reader per worker. Concurrent reads on the same instance would overwrite
+/// records while they are being decoded.
 final class BulkDirectoryReader {
     private static let bufferSize = 256 * 1024
 
@@ -38,6 +42,11 @@ final class BulkDirectoryReader {
         buffer.deallocate()
     }
 
+    /// Reads one directory, separating mount points from subdirectories to traverse.
+    ///
+    /// Requests that the current thread avoid downloading cloud-only files during enumeration.
+    /// A directory on a device outside `allowedDevices` is skipped separately from an
+    /// unreadable directory. A bulk read error can leave the returned contents incomplete.
     func read(directoryAt path: String, allowedDevices: Set<dev_t>) -> DirectoryReadResult {
         let previousPolicy = getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD)
         let changesPolicy = previousPolicy >= 0 && previousPolicy != IOPOL_MATERIALIZE_DATALESS_FILES_OFF
@@ -99,6 +108,10 @@ final class BulkDirectoryReader {
         return .contents(contents, device: info.st_dev)
     }
 
+    /// Decodes one variable-length record using the returned attribute masks.
+    ///
+    /// The name offset is relative to its attribute reference. Optional fields occupy
+    /// space only when returned, so changes to the request must preserve the decoding order.
     private func parseRecord(
         _ record: UnsafeMutableRawPointer,
         length: Int,

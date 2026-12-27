@@ -137,6 +137,10 @@ enum DuplicateFinder {
         return isPackage
     }
 
+    /// Groups matching regular files after removing repeated hard links.
+    ///
+    /// Size and content samples narrow the candidates. Larger files require a full content
+    /// hash before grouping. Callers must revalidate snapshots before acting on a match.
     static func findDuplicates(
         among candidates: [Candidate],
         onProgress: @escaping @Sendable (DuplicateSearchProgress) -> Void = { _ in }

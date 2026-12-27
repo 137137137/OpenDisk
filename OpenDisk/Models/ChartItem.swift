@@ -1,5 +1,9 @@
 import Foundation
 
+/// Describes a chart segment and its visible descendants.
+///
+/// `relStart` and `relSize` are percentages of the parent sweep. `fractionOfRoot`
+/// is a share of the entire chart on a scale from zero to one.
 struct ChartItem: Equatable, Identifiable, Sendable {
     enum Kind: Equatable, Sendable {
         case file
@@ -23,6 +27,10 @@ struct ChartItem: Equatable, Identifiable, Sendable {
     static let maxDepth = 5
     static let minVisibleFraction = 0.0015
 
+    /// Builds a depth-limited chart from a subtree with rolled-up directory sizes.
+    ///
+    /// Small children below `minVisibleFraction` still contribute to their parent's size.
+    /// `hasHiddenChildren` marks branches cut off by the depth limit only.
     static func build(
         from tree: FileTree,
         at node: FileTree.NodeID,

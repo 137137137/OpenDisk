@@ -6,6 +6,10 @@ struct DirectoryListing: Sendable {
     let caches: [CollectedFile]
     let total: Int64
 
+    /// Builds size-ordered rows from a scan snapshot.
+    ///
+    /// Partial listings show folders whose sizes are still unknown unless their names
+    /// start with a dot. The total includes entries too small to appear as rows.
     static func build(result: ScanResult, node: FileTree.NodeID, partial: Bool) throws -> DirectoryListing {
         let tree = result.tree
         let path = tree.path(of: node).directoryPrefix
@@ -45,6 +49,10 @@ struct DirectoryListing: Sendable {
         }
     }
 
+    /// Previews the root's immediate children while waiting for the first scan snapshot.
+    ///
+    /// Folder sizes are unknown. The total includes only the listed files' allocated
+    /// bytes. Cancellation or an enumeration failure returns `nil`.
     static func skeleton(forRoot path: String) async -> DirectoryListing? {
         let cancellation = CancellationFlag()
         return await withTaskCancellationHandler {

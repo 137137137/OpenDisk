@@ -20,6 +20,11 @@ enum ProtectedPaths {
         case containsHomeFolder
     }
 
+    /// Identifies protected system, volume and user locations, including selected ancestors.
+    ///
+    /// Checks use lowercase paths and normalize known Data volume and `/private` aliases.
+    /// A `nil` result only means the path passed this policy. ``FileDisposal`` also checks
+    /// the path through its resolved parent and verifies the target's identity.
     static func reason(for path: String) -> Reason? {
         let p = normalized(path)
 

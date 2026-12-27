@@ -1,6 +1,10 @@
 import Darwin
 import Foundation
 
+/// Captures identity without following the final symbolic link.
+///
+/// Regular files also record size and modification time. A directory snapshot identifies
+/// the directory itself and makes no assertion about its descendants.
 struct FileSnapshot: Hashable, Sendable {
     let path: String
     private let device: dev_t
