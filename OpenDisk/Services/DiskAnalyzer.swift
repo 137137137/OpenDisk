@@ -172,7 +172,6 @@ final class DiskAnalyzer {
             }
         case .file(let path):
             guard let snapshot, let node = nodeID(forPath: path), snapshot.tree.isDirectory(node) else { return false }
-            if currentLocation != location { clearDisplay() }
             currentLocation = location
             display(snapshot, node: node)
             prioritize(path)
