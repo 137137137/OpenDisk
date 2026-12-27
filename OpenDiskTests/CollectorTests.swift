@@ -322,6 +322,31 @@ struct CollectorTests {
         #expect(collector.contains(path: refused.path))
     }
 
+    @Test("failure details survive unrelated additions and clear on removal or successful retry")
+    func persistentFailureDetails() async throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try makeFile("Budget.xlsx", in: root)
+        let second = try makeFile("Résumé.pdf", in: root)
+        let extra = try makeFile("notes.md", in: root)
+        let fail = Mutex(true)
+        let collector = Collector(trasher: { _ in
+            if fail.withLock({ $0 }) { throw CocoaError(.fileWriteNoPermission) }
+        })
+        collector.add([first, second])
+        let result = await collector.deleteAll(.trash)
+        #expect(collector.failureMessages.count == 2)
+        collector.add(extra)
+        collector.remove(first)
+        #expect(collector.failureMessages.count == 1)
+        #expect(collector.failureMessages[second.path] == result.failures.last?.error)
+
+        fail.withLock { $0 = false }
+        let retry = await collector.deleteAll(.trash)
+        #expect(retry.processedCount == 2)
+        #expect(collector.failureMessages.isEmpty)
+    }
+
     @Test("explicit permanent deletion never calls the trasher")
     func deleteAllPermanentSkipsTrasher() async throws {
         let root = try makeTempRoot()

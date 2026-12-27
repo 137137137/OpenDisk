@@ -142,6 +142,7 @@ struct KeyCombo: Codable, Equatable, Hashable, Sendable {
         "r": [.command],
         "z": [.command],
         "i": [.command, .option],
+        "l": [.command, .option],
     ]
 
     var systemKey: Character? {

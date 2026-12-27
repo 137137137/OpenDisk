@@ -112,6 +112,36 @@ struct DuplicateFinderTests {
         }
     }
 
+    @Test("nested folders retain every Keep This Copy check", arguments: ["a", "b", "Archive/Backups/a", "unchanged"])
+    @MainActor
+    func consolidatedCopies(_ changed: String) async throws {
+        try await withScratchFolder { folder in
+            let collector = Collector(trasher: { _ in }, remover: { _ in })
+            for name in ["a", "b"] {
+                let data = randomBytes(8192)
+                let kept = try write(data, to: folder, name)
+                let backup = try write(data, to: folder, "Archive/Backups/" + name)
+                let groups = try await DuplicateFinder.findDuplicates(among: candidates([kept, backup]))
+                let group = try #require(groups.first)
+                #expect(collector.addDuplicates(in: group, keeping: kept).map(\.path) == [backup])
+            }
+            for path in ["Archive/Backups", "Archive"] {
+                let url = folder.appendingPathComponent(path)
+                collector.add(CollectedFile(path: url.path, name: url.lastPathComponent, size: 16384, isDirectory: true))
+                #expect(collector.items.map(\.path) == [url.path])
+            }
+            let parent = folder.appendingPathComponent("Archive").path
+            collector.add(CollectedFile(path: folder.appendingPathComponent("a").path, name: "a", size: 8192, isDirectory: false))
+            #expect(collector.items.map(\.path) == [parent])
+            if changed != "unchanged" {
+                try write(Data([42]), to: folder, changed)
+            }
+            let result = await collector.deleteAll(.trash)
+            #expect(result.processedCount == (changed == "unchanged" ? 1 : 0))
+            #expect(result.failures.map(\.path) == (changed == "unchanged" ? [] : [parent]))
+        }
+    }
+
     @Test("Keep This Copy skips duplicates modified since comparison")
     @MainActor
     func staleDuplicate() async throws {

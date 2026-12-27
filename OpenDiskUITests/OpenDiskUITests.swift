@@ -95,6 +95,39 @@ final class OpenDiskUITests: XCTestCase {
         }
     }
 
+    func testReversingShiftSelectionCollectsOnlyTheFirstFile() throws {
+        try withFixture { app, _ in
+            app.typeKey(.downArrow, modifierFlags: [])
+            app.typeKey(.downArrow, modifierFlags: .shift)
+            app.typeKey(.upArrow, modifierFlags: .shift)
+            app.typeKey(.delete, modifierFlags: .command)
+            XCTAssertTrue(self.row("large.bin", in: app).waitForNonExistence(timeout: 5))
+            XCTAssertTrue(self.row("notes.txt", in: app).exists)
+            app.typeKey("l", modifierFlags: [.command, .option])
+            XCTAssertTrue(app.buttons["collector.remove.large.bin"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["collector.remove.notes.txt"].exists)
+        }
+    }
+
+    func testFailedTrashRemainsReviewable() throws {
+        try withFixture { app, root in
+            self.collectLargest(in: app)
+            app.buttons["collector.delete"].click()
+            let trash = app.buttons["Move to Trash"]
+            XCTAssertTrue(trash.waitForExistence(timeout: 5))
+            trash.click()
+            let detail = app.descendants(matching: .any).matching(identifier: "collector.failure.large.bin").firstMatch
+            XCTAssertTrue(detail.waitForExistence(timeout: 8))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("large.bin").path))
+            app.typeKey("l", modifierFlags: [.command, .option])
+            XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
+            app.buttons["collector.review"].click()
+            XCTAssertTrue(detail.waitForExistence(timeout: 5))
+            app.buttons["collector.remove.large.bin"].click()
+            XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
+        }
+    }
+
     func testUndoCollection() throws {
         try withFixture { app, _ in
             self.collectLargest(in: app)

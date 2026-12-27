@@ -1,24 +1,36 @@
 import Darwin
 import Foundation
 
+/// Revalidates a collected filesystem entry before moving it to Trash or removing it permanently.
 struct FileDisposal: Sendable {
     enum Method: Sendable { case delete, trash }
+
+    /// Both files must still match the snapshots taken during duplicate comparison.
+    struct DuplicateProtection: Equatable, Sendable {
+        let duplicate: FileSnapshot
+        let kept: FileSnapshot
+    }
 
     struct Target: Equatable, Sendable {
         let file: CollectedFile
         fileprivate let identity: FileSnapshot
-        let preservedCopy: FileSnapshot?
+        private(set) var protections: [DuplicateProtection]
 
-        init(_ file: CollectedFile, matching expected: FileSnapshot? = nil, preserving copy: FileSnapshot? = nil) throws {
+        init(_ file: CollectedFile, protection: DuplicateProtection? = nil) throws {
             guard let path = file.location.filePath, path.hasPrefix("/"), file.size >= 0,
                   !path.hasSuffix("/"), !path.contains("//"), !path.utf8.contains(0),
                   !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
             else { throw Failure.invalid }
             self.file = file
             identity = try FileSnapshot(path: path)
-            preservedCopy = copy
+            protections = protection.map { [$0] } ?? []
             guard identity.isDirectory == file.isDirectory,
-                  expected == nil || identity == expected else { throw Failure.changed }
+                  protection == nil || identity == protection?.duplicate else { throw Failure.changed }
+        }
+
+        /// Transfers all duplicate checks when a folder replaces a previously collected child.
+        mutating func inheritProtections(from child: Target) {
+            protections.append(contentsOf: child.protections)
         }
     }
 
@@ -37,6 +49,10 @@ struct FileDisposal: Sendable {
     var trash: Operation = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     var remove: Operation = { try FileManager.default.removeItem(at: $0) }
 
+    /// Checks the target, its resolved parent and any protected duplicates immediately before disposal.
+    ///
+    /// Validation and the path-based filesystem operation are separate. A concurrent change
+    /// after validation can still affect the operation.
     #if compiler(>=6.2)
     @concurrent
     #endif
@@ -49,8 +65,14 @@ struct FileDisposal: Sendable {
         guard !ProtectedPaths.isProtected(file.path), !ProtectedPaths.isProtected(resolved.path) else {
             throw Failure.invalid
         }
-        guard target.preservedCopy?.isCurrent != false,
-              try FileSnapshot(path: file.path) == target.identity else { throw Failure.changed }
+        for protection in target.protections {
+            try Task.checkCancellation()
+            guard protection.kept.isCurrent,
+                  protection.duplicate == target.identity || protection.duplicate.isCurrent else {
+                throw Failure.changed
+            }
+        }
+        guard try FileSnapshot(path: file.path) == target.identity else { throw Failure.changed }
         try Task.checkCancellation()
         switch method {
         case .delete: try remove(url)

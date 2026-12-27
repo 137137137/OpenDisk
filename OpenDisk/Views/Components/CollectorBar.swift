@@ -20,8 +20,8 @@ struct CollectorBar: View {
     @State private var showConfirm = false
     @State private var previewItem: PreviewItem?
     @State private var lastResult: Collector.Result?
-    @State private var listVisible = false
-    @State private var collapseTask: Task<Void, Never>?
+    @State private var listPinned = false
+    @State private var previewVisible = false
     @State private var runningApps: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -45,9 +45,9 @@ struct CollectorBar: View {
         phase == .idle && collector.isEmpty && !collecting && !rejecting
     }
 
-    private var wantsList: Bool {
+    private var listVisible: Bool {
         phase == .idle && !collector.isEmpty && drag.draggingOut == nil
-            && (footerHovered || listHovered || isTargeted || voiceOverEnabled)
+            && (listPinned || previewVisible || isTargeted || voiceOverEnabled)
     }
 
     private var collecting: Bool {
@@ -63,7 +63,8 @@ struct CollectorBar: View {
     }
 
     private var listHeight: CGFloat {
-        min(600, max(0, availableHeight - footerHeight - 28), CGFloat(collector.count) * 30 + 16)
+        let rows = CGFloat(collector.count) * 30 + CGFloat(collector.failureMessages.count) * 76
+        return min(600, max(0, availableHeight - footerHeight - 28), rows + 16)
     }
 
     var body: some View {
@@ -95,20 +96,18 @@ struct CollectorBar: View {
             .onChange(of: drag.draggingOut == nil) { _, idle in
                 if !idle { listHovered = false; footerHovered = false }
             }
-            .onChange(of: wantsList, initial: true) { _, want in
-                collapseTask?.cancel()
-                if want {
-                    listVisible = true
-                } else {
-                    collapseTask = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(160))
-                        if !Task.isCancelled { listVisible = false }
-                    }
-                }
+            .onChange(of: collector.isEmpty) {
+                if collector.isEmpty { listPinned = false }
+            }
+            .task(id: footerHovered || listHovered) {
+                let hovered = footerHovered || listHovered
+                if !hovered { try? await Task.sleep(for: .milliseconds(160)) }
+                guard !Task.isCancelled else { return }
+                previewVisible = hovered
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 10)
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.22), value: listVisible)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.22), value: previewVisible)
             .animation(.unlessReducingMotion(.easeOut(duration: 0.15), reduceMotion), value: collecting)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.22), value: collector.blockedNotice)
             .animation(.easeOut(duration: 0.15), value: rejecting)
@@ -192,9 +191,15 @@ struct CollectorBar: View {
                 Text(collector.formattedTotal)
                     .font(.headline)
                     .monospacedDigit()
-                Text("\(collector.count) items collected")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if collector.failureMessages.isEmpty {
+                    Text("\(collector.count) items collected")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("\(collector.failureMessages.count) couldn't be removed")
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityElement(children: .combine)
             .contentShape(Rectangle())
@@ -203,7 +208,22 @@ struct CollectorBar: View {
             } onEnd: { operation in
                 drag.endDragOut(operation: operation)
             }
-            Spacer()
+            Spacer(minLength: 0)
+            Button {
+                listPinned.toggle()
+                if !listPinned {
+                    footerHovered = false
+                    listHovered = false
+                    previewVisible = false
+                }
+            } label: {
+                Label("Collected items", systemImage: listPinned ? "pin.fill" : "list.bullet")
+                    .labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("collector.review")
+            .accessibilityLabel(listPinned ? Text("Unpin collected items") : Text("Pin collected items"))
+            .help(listPinned ? Text("Unpin collected items (⌥⌘L)") : Text("Pin collected items (⌥⌘L)"))
+            .keyboardShortcut("l", modifiers: [.option, .command])
             DeleteButton {
                 runningApps = RelatedFiles.runningAppNames(in: collector.items)
                 confirmationRevision = collector.revision
@@ -284,6 +304,20 @@ struct CollectorBar: View {
                             onRemove: { collector.remove(file) },
                             onPreview: { previewItem = PreviewItem(url: file.url) }
                         )
+                        if let message = collector.failureMessages[file.path] {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: file.path)
+                                    .foregroundStyle(.secondary)
+                                Text(verbatim: message)
+                            }
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8)
+                            .padding(.bottom, 6)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("collector.failure.\(file.name)")
+                        }
                     }
                 }
                 .padding(6)
@@ -329,6 +363,7 @@ struct CollectorBar: View {
             lastResult = result
             A11y.announce(CollectorOutcome(result: result).announcement)
             if result.processedCount > 0 { onDeleted(result) }
+            if !result.failures.isEmpty { listPinned = true }
             try? await Task.sleep(for: .seconds(2))
             lastResult = nil
         }

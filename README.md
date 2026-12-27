@@ -44,7 +44,7 @@ Requires macOS 14 or later, on Apple Silicon or Intel.
 - Rescan in a couple of seconds, because OpenDisk only looks at what changed since last time.
 - Click into any folder to dig deeper, and hover to see exact sizes.
 - Search every file on the drive by name, with results as you type.
-- Drag things you don't need into the Collector, see how much space you'll get back, and delete them all at once.
+- Drag files into the Collector and press ⌥⌘L to pin the list for review. Move them to Trash or delete them permanently. Failed items stay in the list with an explanation.
 - See purgeable space and caches, so the numbers match what macOS reports.
 - See external drives as soon as you plug them in.
 

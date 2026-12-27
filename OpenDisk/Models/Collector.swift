@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import OSLog
 
+/// Stages filesystem targets for review and tracks undo history until disposal starts.
 @MainActor
 @Observable
 final class Collector {
@@ -12,6 +13,7 @@ final class Collector {
     private(set) var blockedNotice: String?
     private var noticeTask: Task<Void, Never>?
     private(set) var deletionProgress: DeletionProgress?
+    private(set) var failureMessages: [String: String] = [:]
 
     private var discovered: [String: [CollectedFile]] = [:]
     private var restricted: [String: [String]] = [:]
@@ -62,6 +64,9 @@ final class Collector {
 
     func add(_ file: CollectedFile) { add([file]) }
 
+    /// Collects unchanged duplicates while protecting the selected copy through disposal.
+    ///
+    /// Collecting a containing folder later must retain the checks for every covered pair.
     func addDuplicates(in group: DuplicateGroup, keeping path: String) -> [CollectedFile] {
         guard let copy = group.files.first(where: { $0.path == path })?.snapshot,
               copy.path == path, copy.isCurrent,
@@ -76,16 +81,14 @@ final class Collector {
                 guard let snapshot = duplicate.snapshot else { continue }
                 let file = CollectedFile(duplicate.folderItem)
                 let count = targets.count
-                appendOne(file, matching: snapshot, preserving: copy)
+                appendOne(file, protection: .init(duplicate: snapshot, kept: copy))
                 if targets.count > count { added.append(file) }
             }
         }
         return added
     }
 
-    private func appendOne(
-        _ file: CollectedFile, matching expected: FileSnapshot? = nil, preserving copy: FileSnapshot? = nil
-    ) {
+    private func appendOne(_ file: CollectedFile, protection: FileDisposal.DuplicateProtection? = nil) {
         guard file.location.filePath != nil, !contains(path: file.path) else { return }
         if let message = ProtectedPaths.message(for: file.path, name: file.name) {
             flagBlocked(message)
@@ -93,8 +96,10 @@ final class Collector {
         }
         guard !targets.contains(where: { $0.file.isDirectory && file.path.hasPrefix($0.file.path + "/") }) else { return }
         if targets.contains(where: { target in
-            guard let kept = target.preservedCopy?.path else { return false }
-            return kept == file.path || (file.isDirectory && kept.hasPrefix(file.path + "/"))
+            target.protections.contains { protection in
+                let kept = protection.kept.path
+                return kept == file.path || (file.isDirectory && kept.hasPrefix(file.path + "/"))
+            }
         }) {
             flagBlocked(FileDisposal.Failure.invalid.localizedDescription)
             return
@@ -103,9 +108,13 @@ final class Collector {
             return
         }
         do {
-            let target = try FileDisposal.Target(file, matching: expected, preserving: copy)
+            var target = try FileDisposal.Target(file, protection: protection)
             if file.isDirectory {
-                targets.removeAll { $0.file.path.hasPrefix(file.path + "/") }
+                targets.removeAll { child in
+                    guard child.file.path.hasPrefix(file.path + "/") else { return false }
+                    target.inheritProtections(from: child)
+                    return true
+                }
             }
             targets.append(target)
         } catch {
@@ -142,8 +151,7 @@ final class Collector {
         let before = targets
         change()
         guard targets != before else { return }
-        refreshRelatedFiles()
-        revision &+= 1
+        collectionDidChange()
         guard !isDeleting else { return }
         undoStack.append(before)
         if undoStack.count > Self.maxUndo { undoStack.removeFirst() }
@@ -152,7 +160,15 @@ final class Collector {
     func undo() {
         guard canUndo, let previous = undoStack.popLast() else { return }
         targets = previous
+        collectionDidChange()
+    }
+
+    private func collectionDidChange() {
         revision &+= 1
+        if !failureMessages.isEmpty {
+            let remaining = pathSet
+            failureMessages = failureMessages.filter { remaining.contains($0.key) }
+        }
         refreshRelatedFiles()
     }
 
@@ -258,6 +274,10 @@ final class Collector {
         return batch.map { Failure(path: $0.file.path, error: message) }
     }
 
+    /// Processes the confirmed batch only if its revision still matches the collection.
+    ///
+    /// Returns `nil` if the confirmation is stale or the batch cannot start.
+    /// Failed targets and items added during processing remain available for review.
     func deleteAll(_ disposal: Disposal, confirmedAt revision: Int) async -> Result? {
         guard revision == self.revision, !isDeleting, !isEmpty, !Task.isCancelled else { return nil }
         return await deleteAll(disposal)
@@ -302,6 +322,7 @@ final class Collector {
         }
 
         targets.removeAll { succeeded.contains($0.file.path) }
+        failureMessages = Dictionary(uniqueKeysWithValues: failures.map { ($0.path, $0.error) })
         refreshRelatedFiles()
         deletionProgress = nil
         if changed { flagBlocked(FileDisposal.Failure.changed.localizedDescription) }
