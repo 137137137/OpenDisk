@@ -32,13 +32,21 @@ extension FileTree {
     mutating func normalizeHardLinks() {
         guard !hardLinks.isEmpty else { return }
         let reachable = reachabilityBitmap()
-        var counted = Set<HardLinkKey>()
-        for id in hardLinks.keys.sorted() {
+        let ids = hardLinks.keys.sorted()
+        var newestSize: [HardLinkKey: Int64] = [:]
+        for id in ids {
             guard reachable[Int(id)], let link = hardLinks[id] else {
                 hardLinks[id] = nil
                 continue
             }
-            nodes[Int(id)].size = counted.insert(link.key).inserted ? link.allocatedSize : 0
+            newestSize[link.key] = link.allocatedSize
+        }
+        var counted = Set<HardLinkKey>()
+        for id in ids {
+            guard let link = hardLinks[id] else { continue }
+            let size = newestSize[link.key] ?? link.allocatedSize
+            if size != link.allocatedSize { hardLinks[id] = HardLink(key: link.key, allocatedSize: size) }
+            nodes[Int(id)].size = counted.insert(link.key).inserted ? size : 0
         }
     }
 }

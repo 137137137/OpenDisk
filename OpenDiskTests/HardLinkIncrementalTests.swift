@@ -191,6 +191,34 @@ struct HardLinkIncrementalTests {
         }
     }
 
+    @Test("a hard-linked file that grew is counted at its new size when only one parent changed", arguments: ["first", "second"])
+    func grownHardLinkUsesFreshSize(changed: String) async throws {
+        try await withTemporaryTree { root in
+            let first = root.appendingPathComponent("first", isDirectory: true)
+            let second = root.appendingPathComponent("second", isDirectory: true)
+            try makeDirectory(first)
+            try makeDirectory(second)
+            let original = first.appendingPathComponent("shared.bin")
+            try writeFile(original, bytes: 4_096)
+            try fileManager.linkItem(at: original, to: second.appendingPathComponent("shared.bin"))
+
+            let initial = await scan(root)
+            let handle = try FileHandle(forWritingTo: original)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(repeating: 0x5A, count: 1 << 20))
+            try handle.synchronize()
+            try handle.close()
+
+            let (applied, updated) = try await applyChanges(
+                changedDirectories: [root.appendingPathComponent(changed, isDirectory: true)], to: initial, root: root
+            )
+
+            #expect(applied)
+            let rescanned = await scan(root)
+            #expect(total(updated) == total(rescanned))
+        }
+    }
+
     @Test("hard-linked files created after the capture are applied and counted once")
     func newHardLinkedFilesAreApplied() async throws {
         try await withTemporaryTree { root in
