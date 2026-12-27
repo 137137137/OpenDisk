@@ -13,7 +13,13 @@ enum TreemapDrawing {
         return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
     }
 
-    static func draw(_ layout: TreemapLayout, in context: CGContext, dark: Bool, highContrast: Bool) {
+    struct Style: Equatable {
+        var collected: Set<String> = []
+    }
+
+    static func draw(
+        _ layout: TreemapLayout, in context: CGContext, dark: Bool, highContrast: Bool, style: Style = Style()
+    ) {
         for tile in layout.tiles where tile.isVisible {
             let path = path(for: tile)
             let fill = color(for: tile, dark: dark)
@@ -24,10 +30,44 @@ enum TreemapDrawing {
             context.setStrokeColor(CGColor(gray: dark ? 1 : 0, alpha: highContrast ? 0.65 : 0.14))
             context.setLineWidth(highContrast ? 1.4 : 0.7)
             context.strokePath()
+            if !style.collected.isEmpty, case .entry(let file) = tile.id, isCollected(file, in: style.collected) {
+                drawCollectedMark(over: tile, path: path, in: context, dark: dark)
+            }
             if tile.frame.width >= 45 && tile.frame.height >= 21 {
                 drawLabel(tile, in: context, dark: dark)
             }
         }
+    }
+
+    static func isCollected(_ path: String, in collected: Set<String>) -> Bool {
+        if collected.contains(path) { return true }
+        var end = path.endIndex
+        while let slash = path[..<end].lastIndex(of: "/"), slash > path.startIndex {
+            end = slash
+            if collected.contains(String(path[..<end])) { return true }
+        }
+        return false
+    }
+
+    private static func drawCollectedMark(
+        over tile: TreemapLayout.Tile, path: CGPath, in context: CGContext, dark: Bool
+    ) {
+        let frame = tile.frame
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.addPath(path)
+        context.clip()
+        context.setFillColor(CGColor(gray: dark ? 0.11 : 0.96, alpha: 0.6))
+        context.fill(frame)
+        context.setStrokeColor(CGColor(gray: dark ? 1 : 0, alpha: dark ? 0.22 : 0.18))
+        context.setLineWidth(1)
+        var x = frame.minX - frame.height
+        while x < frame.maxX {
+            context.move(to: CGPoint(x: x, y: frame.maxY))
+            context.addLine(to: CGPoint(x: x + frame.height, y: frame.minY))
+            x += 7
+        }
+        context.strokePath()
     }
 
     private static func color(for tile: TreemapLayout.Tile, dark: Bool) -> CGColor {

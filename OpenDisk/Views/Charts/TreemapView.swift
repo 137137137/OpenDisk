@@ -107,7 +107,10 @@ private struct TreemapSurface: View {
         let highContrast = contrast == .increased
         let hovered = pointer.flatMap { layout.tile(at: $0) }
         ZStack {
-            TreemapCanvas(layout: layout, dark: scheme == .dark, highContrast: highContrast)
+            TreemapCanvas(
+                layout: layout, dark: scheme == .dark, highContrast: highContrast,
+                style: TreemapDrawing.Style(collected: collector.pathSet)
+            )
                 .equatable()
                 .id(revision)
                 .transition(.opacity)
@@ -171,11 +174,12 @@ private struct TreemapCanvas: View, Equatable {
     let layout: TreemapLayout
     let dark: Bool
     let highContrast: Bool
+    let style: TreemapDrawing.Style
 
     var body: some View {
         Canvas { context, _ in
             context.withCGContext {
-                TreemapDrawing.draw(layout, in: $0, dark: dark, highContrast: highContrast)
+                TreemapDrawing.draw(layout, in: $0, dark: dark, highContrast: highContrast, style: style)
             }
         }
     }
