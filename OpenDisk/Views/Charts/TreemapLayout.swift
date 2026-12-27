@@ -43,6 +43,7 @@ struct TreemapLayout: Equatable {
     }
 
     static let header: CGFloat = 22
+    static let mergeFraction = 0.97
     private static let animatedTileLimit = 160
     private(set) var tiles: [Tile] = []
     private var cuts: [Int] = []
@@ -164,10 +165,11 @@ struct TreemapLayout: Equatable {
             var shown = first.item
             var name = first.name
             if expanded {
-                while let current = shown, current.children.count == 1, let only = current.children.first,
-                      only.kind == .directory, !only.children.isEmpty, only.size >= current.size {
-                    name += " / " + only.name
-                    shown = only
+                while let current = shown, let largest = current.children.max(by: { $0.size < $1.size }),
+                      largest.kind == .directory, !largest.children.isEmpty,
+                      Double(largest.size) >= Double(current.size) * Self.mergeFraction {
+                    name += " / " + largest.name
+                    shown = largest
                 }
             }
             tiles.append(Tile(
