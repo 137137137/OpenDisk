@@ -629,6 +629,37 @@ struct CollectorTests {
         #expect(collector.add([files[0]]))
     }
 
+    @Test("undo restores removed items to their original positions, step by step")
+    func undoRestoresOrder() throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeDir("inner", in: root, size: 8)
+        let files = try (0..<6).map { try makeFile("file-\($0).bin", in: $0.isMultiple(of: 2) ? folder.url : root) }
+        let original = files.map(\.path)
+
+        let collector = Collector()
+        collector.add(files)
+        collector.removeAll([files[1].path, files[4].path])
+        #expect(collector.items.map(\.path) == [0, 2, 3, 5].map { original[$0] })
+        collector.add(folder)
+        #expect(collector.items.map(\.path) == [original[3], original[5], folder.path])
+        collector.clear()
+        #expect(collector.isEmpty)
+
+        collector.undo()
+        #expect(collector.items.map(\.path) == [original[3], original[5], folder.path])
+        #expect(collector.pathSet == [original[3], original[5], folder.path])
+        collector.undo()
+        #expect(collector.items.map(\.path) == [0, 2, 3, 5].map { original[$0] })
+        #expect(!collector.contains(path: folder.path))
+        collector.undo()
+        #expect(collector.items.map(\.path) == original)
+        #expect(collector.pathSet == Set(original))
+        collector.undo()
+        #expect(collector.isEmpty)
+        #expect(!collector.canUndo)
+    }
+
     @Test("the path index answers parent and descendant questions as entries come and go")
     func pathIndex() {
         var index = PathIndex()

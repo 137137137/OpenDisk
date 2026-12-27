@@ -7,7 +7,7 @@ struct PathIndex {
     func contains(_ path: String) -> Bool { entries[path] != nil }
 
     func containsParent(of path: String) -> Bool {
-        path.parentDirectories.contains { entries[$0] != nil }
+        !entries.isEmpty && path.parentDirectories.contains { entries[$0] != nil }
     }
 
     func containsDescendant(of directory: String) -> Bool { descendants[directory] != nil }
@@ -28,8 +28,14 @@ struct PathIndex {
 }
 
 struct CollectedTargets {
+    enum Edit {
+        case inserted(at: Int)
+        case removed([(index: Int, target: FileDisposal.Target)])
+    }
+
     private(set) var list: [FileDisposal.Target] = []
     private(set) var changes = 0
+    private var journal: [Edit]?
     private var paths = PathIndex()
     private var directories = PathIndex()
     private var kept = PathIndex()
@@ -53,40 +59,79 @@ struct CollectedTargets {
     mutating func insert(_ target: FileDisposal.Target, at index: Int) {
         list.insert(target, at: index)
         track(target, by: 1)
+        journal?.append(.inserted(at: index))
+    }
+
+    mutating func beginRecording() {
+        journal = []
+    }
+
+    mutating func endRecording() -> [Edit] {
+        defer { journal = nil }
+        return journal ?? []
+    }
+
+    mutating func revert(_ edits: [Edit]) {
+        for edit in edits.reversed() {
+            switch edit {
+            case .inserted(let index):
+                track(list.remove(at: index), by: -1)
+            case .removed(let removed):
+                var restored: [FileDisposal.Target] = []
+                restored.reserveCapacity(list.count + removed.count)
+                var remaining = list[...]
+                for (index, target) in removed {
+                    let kept = remaining.prefix(index - restored.count)
+                    restored.append(contentsOf: kept)
+                    remaining = remaining.dropFirst(kept.count)
+                    restored.append(target)
+                    track(target, by: 1)
+                }
+                restored.append(contentsOf: remaining)
+                list = restored
+            }
+        }
+    }
+
+    private mutating func removeTracked(where shouldRemove: (FileDisposal.Target) -> Bool) -> [FileDisposal.Target] {
+        var removed: [(index: Int, target: FileDisposal.Target)] = []
+        var index = 0
+        list.removeAll { target in
+            defer { index += 1 }
+            guard shouldRemove(target) else { return false }
+            removed.append((index, target))
+            return true
+        }
+        for entry in removed { track(entry.target, by: -1) }
+        if !removed.isEmpty { journal?.append(.removed(removed)) }
+        return removed.map(\.target)
     }
 
     @discardableResult
     mutating func removeLast() -> FileDisposal.Target {
         let target = list.removeLast()
         track(target, by: -1)
+        journal?.append(.removed([(list.count, target)]))
         return target
     }
 
     mutating func removeAll() {
         guard !list.isEmpty else { return }
-        self = CollectedTargets(changes: changes + 1)
+        var cleared = CollectedTargets(changes: changes + 1)
+        if var journal {
+            journal.append(.removed(list.enumerated().map { ($0.offset, $0.element) }))
+            cleared.journal = journal
+        }
+        self = cleared
     }
 
     mutating func removeAll(where shouldRemove: (FileDisposal.Target) -> Bool) {
-        var removed: [FileDisposal.Target] = []
-        list.removeAll { target in
-            guard shouldRemove(target) else { return false }
-            removed.append(target)
-            return true
-        }
-        for target in removed { track(target, by: -1) }
+        _ = removeTracked(where: shouldRemove)
     }
 
     mutating func removeDescendants(of directory: String) -> [FileDisposal.Target] {
         guard paths.containsDescendant(of: directory) else { return [] }
-        var removed: [FileDisposal.Target] = []
-        list.removeAll { target in
-            guard target.file.path.isInside(directory) else { return false }
-            removed.append(target)
-            return true
-        }
-        for target in removed { track(target, by: -1) }
-        return removed
+        return removeTracked { $0.file.path.isInside(directory) }
     }
 
     private init(changes: Int) { self.changes = changes }

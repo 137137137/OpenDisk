@@ -46,7 +46,7 @@ final class Collector {
         service = FileDisposal(trash: trasher, remove: remover)
     }
 
-    private var undoStack: [CollectedTargets] = []
+    private var undoStack: [[CollectedTargets.Edit]] = []
     private static let maxUndo = 50
 
     var canUndo: Bool { !isDeleting && !undoStack.isEmpty }
@@ -181,18 +181,19 @@ final class Collector {
     }
 
     private func recordingUndo(_ change: () -> Void) {
-        let before = targets
+        targets.beginRecording()
         change()
-        guard targets.changes != before.changes else { return }
+        let edits = targets.endRecording()
+        guard !edits.isEmpty else { return }
         collectionDidChange()
         guard !isDeleting else { return }
-        undoStack.append(before)
+        undoStack.append(edits)
         if undoStack.count > Self.maxUndo { undoStack.removeFirst() }
     }
 
     func undo() {
         guard canUndo, let previous = undoStack.popLast() else { return }
-        targets = previous
+        targets.revert(previous)
         collectionDidChange()
     }
 
@@ -289,7 +290,15 @@ final class Collector {
 
     func contains(path: String) -> Bool { targets.contains(path: path) }
 
-    var pathSet: Set<String> { Set(targets.list.lazy.map(\.file.path)) }
+    @ObservationIgnored private var cachedPaths: (changes: Int, paths: Set<String>)?
+
+    var pathSet: Set<String> {
+        let changes = targets.changes
+        if let cachedPaths, cachedPaths.changes == changes { return cachedPaths.paths }
+        let paths = Set(targets.list.lazy.map(\.file.path))
+        cachedPaths = (changes, paths)
+        return paths
+    }
 
     struct Failure: Sendable { let path: String; let error: String }
     struct Result: Sendable {
