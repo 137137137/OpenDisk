@@ -131,7 +131,7 @@ final class OpenDiskUITests: XCTestCase {
         try withFixture { app, root in
             self.collectLargest(in: app)
             app.buttons["collector.delete"].click()
-            let trash = app.buttons["Move to Trash"].firstMatch
+            let trash = app.windows.buttons["Move to Trash"].firstMatch
             XCTAssertTrue(trash.waitForExistence(timeout: 5))
             trash.click()
             let detail = app.descendants(matching: .any).matching(identifier: "collector.failure.large.bin").firstMatch
@@ -159,7 +159,7 @@ final class OpenDiskUITests: XCTestCase {
         try withFixture { app, root in
             self.collectLargest(in: app)
             app.buttons["collector.delete"].click()
-            let cancel = app.buttons["Cancel"].firstMatch
+            let cancel = app.windows.buttons["Cancel"].firstMatch
             XCTAssertTrue(cancel.waitForExistence(timeout: 5))
             cancel.click()
             XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
