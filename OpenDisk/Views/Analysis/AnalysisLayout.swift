@@ -24,6 +24,7 @@ struct AnalysisLayout<Header: View>: View {
     private var storedColumns = FileListColumnSelection.defaultStoredValue
     @AppStorage(ListScale.defaultsKey) private var listScaleLevel = ListScale.defaultLevel
     @State private var listWidth: CGFloat = 0
+    @State private var folderRows = AnalysisListing()
     @State private var selectionFiles = SelectionFilesCache()
 
     private var currentPath: String { analyzer.currentPath }
@@ -51,10 +52,18 @@ struct AnalysisLayout<Header: View>: View {
         let columns: [FileListColumn]
     }
 
+    private func shownListing(for request: AnalysisListing.Request) -> AnalysisListing {
+        if prepared.matches(path: currentPath, mode: mode, version: request.version) { return prepared }
+        if mode != .duplicates, prepared.request?.mode == mode { return prepared }
+        if mode == .directory, folderRows.matches(path: currentPath, mode: mode, version: request.version) {
+            return folderRows
+        }
+        return AnalysisListing()
+    }
+
     var body: some View {
         let request = request
-        let listing = prepared.matches(path: currentPath, mode: mode, version: request.version)
-            ? prepared : AnalysisListing()
+        let listing = shownListing(for: request)
         let items = listing.items
         let selectionFiles = selectionFiles.files(for: selection, in: listing)
         let kindWidth = FileColumns.kindWidth(for: listing.kindLabels, scale: listScale)
@@ -126,7 +135,7 @@ struct AnalysisLayout<Header: View>: View {
                         columnHeader(columns: columns, kindWidth: kindWidth)
                     }
                 }
-                .id(currentPath)
+                .id(listing.request?.path ?? currentPath)
             }
         }
         .environment(\.listScale, listScale)
@@ -135,6 +144,9 @@ struct AnalysisLayout<Header: View>: View {
         .task(id: request) {
             guard prepared.request != request else { return }
             let source = mode == .search ? analyzer.search.results.items : analyzer.rootItems
+            let showsEarlierRows = prepared.request?.mode == mode
+            if mode == .directory, analyzer.isPreparingDirectory, showsEarlierRows { return }
+            if mode == .search, analyzer.search.isRunning, source.isEmpty, showsEarlierRows { return }
             let groups = analyzer.duplicates.groups
             let caches = analyzer.cacheEntries
             let metadata = metadataStore.metadataByPath
@@ -146,6 +158,7 @@ struct AnalysisLayout<Header: View>: View {
                 }
                 guard !Task.isCancelled, request == self.request else { return }
                 prepared = next
+                if mode == .directory { folderRows = next }
             } catch is CancellationError {
                 return
             } catch {
