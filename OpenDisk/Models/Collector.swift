@@ -7,8 +7,8 @@ import OSLog
 @Observable
 final class Collector {
     private(set) var revision = 0
-    private var targets: [FileDisposal.Target] = []
-    var items: [CollectedFile] { targets.map(\.file) }
+    private var targets = CollectedTargets()
+    var items: [CollectedFile] { targets.list.map(\.file) }
     var isDeleting: Bool { deletionProgress != nil }
     private(set) var blockedNotice: String?
     private var noticeTask: Task<Void, Never>?
@@ -45,14 +45,14 @@ final class Collector {
         service = FileDisposal(trash: trasher, remove: remover)
     }
 
-    private var undoStack: [[FileDisposal.Target]] = []
+    private var undoStack: [CollectedTargets] = []
     private static let maxUndo = 50
 
     var canUndo: Bool { !isDeleting && !undoStack.isEmpty }
 
-    var isEmpty: Bool { targets.isEmpty }
-    var count: Int { targets.count }
-    var totalBytes: Int64 { targets.reduce(0) { $0 + $1.file.size } }
+    var isEmpty: Bool { targets.list.isEmpty }
+    var count: Int { targets.list.count }
+    var totalBytes: Int64 { targets.list.reduce(0) { $0 + $1.file.size } }
     var formattedTotal: String { ByteFormatter.formatFileSize(totalBytes) }
 
     @discardableResult
@@ -70,7 +70,7 @@ final class Collector {
     func addDuplicates(in group: DuplicateGroup, keeping path: String) -> [CollectedFile] {
         guard let copy = group.files.first(where: { $0.path == path })?.snapshot,
               copy.path == path, copy.isCurrent,
-              !targets.contains(where: { $0.file.path == path || path.hasPrefix($0.file.path + "/") }) else {
+              !targets.contains(path: path), !targets.containsParent(of: path) else {
             flagBlocked(FileDisposal.Failure.changed.localizedDescription)
             return []
         }
@@ -80,9 +80,9 @@ final class Collector {
             for duplicate in group.files where duplicate.path != path {
                 guard let snapshot = duplicate.snapshot else { continue }
                 let file = CollectedFile(duplicate.folderItem)
-                let count = targets.count
+                let count = targets.list.count
                 appendOne(file, protection: .init(duplicate: snapshot, kept: copy))
-                if targets.count > count { added.append(file) }
+                if targets.list.count > count { added.append(file) }
             }
         }
         return added
@@ -94,27 +94,18 @@ final class Collector {
             flagBlocked(message)
             return
         }
-        guard !targets.contains(where: { $0.file.isDirectory && file.path.hasPrefix($0.file.path + "/") }) else { return }
-        if targets.contains(where: { target in
-            target.protections.contains { protection in
-                let kept = protection.kept.path
-                return kept == file.path || (file.isDirectory && kept.hasPrefix(file.path + "/"))
-            }
-        }) {
+        guard !targets.containsDirectory(above: file.path) else { return }
+        if targets.keeps(file) {
             flagBlocked(FileDisposal.Failure.invalid.localizedDescription)
             return
         }
-        if isDeleting && file.isDirectory && targets.contains(where: { $0.file.path.hasPrefix(file.path + "/") }) {
+        if isDeleting && file.isDirectory && targets.containsDescendant(of: file.path) {
             return
         }
         do {
             var target = try FileDisposal.Target(file, protection: protection)
             if file.isDirectory {
-                targets.removeAll { child in
-                    guard child.file.path.hasPrefix(file.path + "/") else { return false }
-                    target.inheritProtections(from: child)
-                    return true
-                }
+                for child in targets.removeDescendants(of: file.path) { target.inheritProtections(from: child) }
             }
             targets.append(target)
         } catch {
@@ -150,7 +141,7 @@ final class Collector {
     private func recordingUndo(_ change: () -> Void) {
         let before = targets
         change()
-        guard targets != before else { return }
+        guard targets.changes != before.changes else { return }
         collectionDidChange()
         guard !isDeleting else { return }
         undoStack.append(before)
@@ -201,16 +192,16 @@ final class Collector {
     private func insertRelated(_ file: CollectedFile) {
         guard let app = file.relatedApp, !contains(path: file.path) else { return }
         appendOne(file)
-        guard targets.last?.file.path == file.path,
-              let appIndex = targets.firstIndex(where: { $0.file.path == app }) else { return }
+        guard targets.list.last?.file.path == file.path,
+              let appIndex = targets.list.firstIndex(where: { $0.file.path == app }) else { return }
         let added = targets.removeLast()
         var index = appIndex + 1
-        while index < targets.count, targets[index].file.relatedApp == app { index += 1 }
+        while index < targets.list.count, targets.list[index].file.relatedApp == app { index += 1 }
         targets.insert(added, at: index)
     }
 
     private func refreshRelatedFiles() {
-        let apps = targets.lazy.map(\.file).filter(\.isApp)
+        let apps = targets.list.lazy.map(\.file).filter(\.isApp)
         let active = Set(apps.map(\.path))
         for path in lookups.keys where !active.contains(path) {
             lookups.removeValue(forKey: path)?.cancel()
@@ -254,9 +245,9 @@ final class Collector {
         }
     }
 
-    func contains(path: String) -> Bool { targets.contains { $0.file.path == path } }
+    func contains(path: String) -> Bool { targets.contains(path: path) }
 
-    var pathSet: Set<String> { Set(targets.lazy.map(\.file.path)) }
+    var pathSet: Set<String> { Set(targets.list.lazy.map(\.file.path)) }
 
     struct Failure: Sendable { let path: String; let error: String }
     struct Result: Sendable {
@@ -288,10 +279,10 @@ final class Collector {
             return Result(disposal: disposal, processedBytes: 0, processedCount: 0, failures: [])
         }
         if Task.isCancelled {
-            return Result(disposal: disposal, processedBytes: 0, processedCount: 0, failures: cancelled(targets[...]))
+            return Result(disposal: disposal, processedBytes: 0, processedCount: 0, failures: cancelled(targets.list[...]))
         }
         revision &+= 1
-        let batch = targets
+        let batch = targets.list
         undoStack.removeAll()
         var processedBytes: Int64 = 0
         var succeeded = Set<String>()

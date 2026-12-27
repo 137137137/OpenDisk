@@ -603,4 +603,52 @@ struct CollectorTests {
         collector.add(CollectedFile(path: folder.path, name: "folder", size: -1, isDirectory: true))
         #expect(collector.isEmpty)
     }
+
+    @Test("a large batch is collected, covered by its folder, and restored by undo")
+    func largeBatch() throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeDir("bulk", in: root, size: 20_000)
+        let files = try (0..<5_000).map { try makeFile("file-\($0).bin", in: folder.url) }
+        let outside = try makeFile("outside.bin", in: root)
+
+        let collector = Collector()
+        #expect(collector.add(files + [outside]))
+        #expect(collector.count == 5_001)
+        #expect(!collector.add(files))
+        #expect(collector.contains(path: files[4_999].path))
+
+        collector.add(folder)
+        #expect(collector.items.map(\.path) == [outside.path, folder.path])
+        #expect(!collector.add([files[0]]))
+
+        collector.undo()
+        #expect(collector.count == 5_001)
+        collector.remove(files[0])
+        #expect(!collector.contains(path: files[0].path))
+        #expect(collector.add([files[0]]))
+    }
+
+    @Test("the path index answers parent and descendant questions as entries come and go")
+    func pathIndex() {
+        var index = PathIndex()
+        index.insert("/a/b/c")
+        index.insert("/a/b/c")
+        index.insert("/a/bc")
+        #expect(index.contains("/a/b/c"))
+        #expect(!index.contains("/a/b"))
+        #expect(index.containsDescendant(of: "/a/b"))
+        #expect(index.containsDescendant(of: "/a"))
+        #expect(!index.containsDescendant(of: "/a/b/c"))
+        #expect(!index.containsDescendant(of: "/"))
+        #expect(index.containsParent(of: "/a/b/c/d/e"))
+        #expect(!index.containsParent(of: "/a/b/cd"))
+        #expect(!index.containsParent(of: "/a/b/c"))
+        index.remove("/a/b/c")
+        #expect(index.contains("/a/b/c"))
+        index.remove("/a/b/c")
+        #expect(!index.contains("/a/b/c"))
+        #expect(!index.containsDescendant(of: "/a/b"))
+        #expect(index.containsDescendant(of: "/a"))
+    }
 }
