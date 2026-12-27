@@ -13,8 +13,6 @@ let package = Package(
                 "App/OpenDiskApp.swift",
                 "App/SoftwareUpdater.swift",
                 "Resources",
-                "Services/Scanning/CatalogScanner.swift",
-                "Services/Scanning/SystemInterop/SearchFS.swift",
             ]
         ),
         .testTarget(name: "OpenDiskTests", dependencies: ["OpenDisk"], path: "OpenDiskTests"),
