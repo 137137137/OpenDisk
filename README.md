@@ -12,9 +12,11 @@
 [![platform](https://img.shields.io/badge/macOS-14%2B-blue.svg?style=flat)](#install)
 [![GitHub downloads](https://img.shields.io/github/downloads/137137137/OpenDisk/total?label=github%20downloads)](https://github.com/137137137/OpenDisk/releases)
 
-<a href="https://opendisk.app"><b>Download</b></a> &nbsp;·&nbsp;
-<a href="https://apps.apple.com/app/opendisk/id6793260558">Mac App Store</a> &nbsp;·&nbsp;
-<a href="https://formulae.brew.sh/cask/opendisk">Homebrew</a>
+<a href="https://opendisk.app"><img src="docs/link-download.svg" alt="Download" height="84"></a>
+&nbsp;
+<a href="https://apps.apple.com/app/opendisk/id6793260558"><img src="docs/link-app-store.svg" alt="Mac App Store" height="84"></a>
+&nbsp;
+<a href="https://formulae.brew.sh/cask/opendisk"><img src="docs/link-homebrew.svg" alt="Homebrew" height="84"></a>
 
 <br/><br/>
 
