@@ -93,7 +93,8 @@ enum FSEventsChangeJournal {
                         | kFSEventStreamEventFlagRootChanged
                 ) != 0 {
                     collector.unreliable = true
-                    continue
+                    collector.finish(completed: false)
+                    return
                 }
 
                 guard index < paths.count else {

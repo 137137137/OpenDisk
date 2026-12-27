@@ -49,6 +49,16 @@ final class ScanMetrics: Sendable {
         }
     }
 
+    func set(_ progress: ScanProgress) {
+        state.withLock {
+            $0.scannedBytes = progress.scannedBytes
+            $0.itemsScanned = Int64(progress.itemsScanned)
+            $0.phase = progress.phase
+            $0.stepsCompleted = progress.stepsCompleted
+            $0.stepsTotal = progress.stepsTotal
+        }
+    }
+
     func snapshot() -> ScanProgress {
         state.withLock {
             ScanProgress(

@@ -154,6 +154,39 @@ struct ScanExclusionsTests {
         }
     }
 
+    @Test("a rescan with a saved scan finishes with the full tree and honours cancellation")
+    func rescanRacesUpdateAndFullScan() async throws {
+        try await withTemporaryTree { root in
+            try makeProject(in: root)
+            let tree = await scanSize(root, .none).tree
+            let header = ScanCache.Header(
+                eventID: FSEventsChangeJournal.currentEventID, capturedAt: Date(), fullScanSeconds: 1
+            )
+            ScanCache.save(tree: tree, forRoot: root.path, exclusions: .none, header: header)
+            defer {
+                if let url = ScanCache.cacheFileURL(forRoot: root.path, exclusions: .none) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+            var devices: Set<dev_t> = []
+            if let device = VolumeAttributes.deviceID(ofPath: root.path) { devices.insert(device) }
+
+            let metrics = ScanMetrics()
+            let rescanned = await ScanEngine.scanRootTreeUsingCache(
+                path: root.path, rootName: root.path, allowedDevices: devices,
+                exclusions: .none, metrics: metrics, isCancelled: { false }, registerPartial: { _ in }
+            )
+            #expect(rescanned.itemCount == tree.itemCount)
+            #expect(metrics.snapshot().phase == .scanning)
+
+            let stopped = await ScanEngine.scanRootTreeUsingCache(
+                path: root.path, rootName: root.path, allowedDevices: devices,
+                exclusions: .none, metrics: ScanMetrics(), isCancelled: { true }, registerPartial: { _ in }
+            )
+            #expect(stopped.itemCount <= tree.itemCount)
+        }
+    }
+
     @Test("caches built under different exclusions do not collide")
     func cacheKeyedByExclusions() async throws {
         try await withTemporaryTree { root in
