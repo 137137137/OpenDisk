@@ -17,6 +17,7 @@ struct DirectoryContents {
     var files: [DirectoryFileEntry] = []
     var subdirectories: [SubdirectoryEntry] = []
     var mountPointNames: [String] = []
+    var isIncomplete = false
 }
 
 enum DirectoryReadResult {
@@ -92,7 +93,12 @@ final class BulkDirectoryReader {
 
         while true {
             let count = getattrlistbulk(fd, &request, buffer, Self.bufferSize, 0)
-            if count <= 0 { break }
+            if count < 0 {
+                if errno == EINTR { continue }
+                contents.isIncomplete = true
+                break
+            }
+            if count == 0 { break }
 
             var offset = 0
             for _ in 0..<count {

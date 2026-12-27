@@ -207,7 +207,7 @@ enum IncrementalUpdater {
                 survivingDirectories[current.name(of: child)] = child
             }
             current.removeAllChildren(of: node)
-            current.setUnreadable(node, false)
+            current.setUnreadable(node, contents.isIncomplete)
 
             for file in contents.files {
                 let id = current.addNode(

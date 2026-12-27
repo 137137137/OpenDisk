@@ -184,6 +184,9 @@ enum TraversalScanner {
                 }
                 continue
             }
+            if contents.isIncomplete {
+                tree.withLock { $0.setUnreadable(item.directoryID, true) }
+            }
             contents.removeExcluded(inDirectory: item.path, using: exclusions)
 
             var directoryBytes: Int64 = 0
