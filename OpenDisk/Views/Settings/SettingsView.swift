@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @State private var isFullDiskAccessGranted = false
+    @State private var isFullDiskAccessGranted = SettingsView.lastKnownAccess
+    private static var lastKnownAccess: Bool?
     @State private var isCheckingAccess = false
     @AppStorage("fda_show_prompt_at_startup") private var showPromptAtStartup = true
     @AppStorage(FreeSpaceInfo.defaultsKey) private var showFreeSpace = true
@@ -16,12 +17,14 @@ struct SettingsView: View {
             Section {
                 LabeledContent("Status") {
                     HStack {
-                        Image(systemName: isFullDiskAccessGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(isFullDiskAccessGranted ? .green : .orange)
-                            .accessibilityHidden(true)
+                        if let granted = isFullDiskAccessGranted {
+                            Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(granted ? .green : .orange)
+                                .accessibilityHidden(true)
 
-                        Text(isFullDiskAccessGranted ? "Granted" : "Not Granted")
-                            .foregroundStyle(isFullDiskAccessGranted ? .green : .orange)
+                            Text(granted ? "Granted" : "Not Granted")
+                                .foregroundStyle(granted ? .green : .orange)
+                        }
 
                         Spacer()
 
@@ -36,7 +39,7 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                if !isFullDiskAccessGranted {
+                if isFullDiskAccessGranted == false {
                     Button {
                         FullDiskAccess.openSystemSettings()
                     } label: {
@@ -62,7 +65,7 @@ struct SettingsView: View {
                     }
                 }
 
-                if !isFullDiskAccessGranted {
+                if isFullDiskAccessGranted == false {
                     Button("Reset Prompt Suppression") {
                         FullDiskAccess.resetPromptSuppression()
                     }
@@ -238,7 +241,9 @@ struct SettingsView: View {
             let granted = await Task.detached(priority: .userInitiated) {
                 FullDiskAccess.isGranted
             }.value
-            withAnimation(.easeInOut(duration: 0.3)) {
+            let wasKnown = isFullDiskAccessGranted != nil
+            SettingsView.lastKnownAccess = granted
+            withAnimation(wasKnown ? .easeInOut(duration: 0.3) : nil) {
                 isFullDiskAccessGranted = granted
                 isCheckingAccess = false
             }
