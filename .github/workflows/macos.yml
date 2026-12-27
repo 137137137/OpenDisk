@@ -1,0 +1,62 @@
+name: OpenDisk CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build both apps for macOS 14
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Report toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+      - name: Build and verify both Release apps
+        run: bash .github/ci/build-macos.sh
+      - name: Run unit tests
+        run: swift test --no-parallel
+
+  test-oldest:
+    name: Run unit tests on macOS 15
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26.3
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Report toolchain
+        run: |
+          sw_vers
+          swift --version
+      - name: Run unit tests
+        run: swift test --no-parallel
+
+  compatibility:
+    name: macOS compatibility
+    needs: [build, test-oldest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          BUILD: ${{ needs.build.result }}
+          TEST: ${{ needs.test-oldest.result }}
+        run: test "$BUILD" = success && test "$TEST" = success
