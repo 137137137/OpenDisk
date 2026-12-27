@@ -28,6 +28,7 @@ struct DiskAnalysisView: View {
     @State var metadataStore = FileMetadataStore()
     let totalUsedDiskSpace: Int64
     @AppStorage("inspector_visible") private var showInspector = true
+    @AppStorage(ChartStyle.defaultsKey) var chartStyle = ChartStyle.rings
     @AppStorage(ListScale.defaultsKey) private var listScaleLevel = ListScale.defaultLevel
     var showsDuplicates: Bool { analyzer.duplicates.path != nil }
     var mode: AnalysisListing.Mode { showsDuplicates ? .duplicates : (isSearchActive ? .search : .directory) }
@@ -94,6 +95,17 @@ struct DiskAnalysisView: View {
                         .help("Go back into the folder you just left (⌘])")
                 }
                 .controlGroupStyle(.navigation)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Picker("Chart style", selection: $chartStyle) {
+                    Label("Rings", systemImage: "chart.pie").tag(ChartStyle.rings).help("Rings")
+                    Label("Treemap", systemImage: "rectangle.3.group").tag(ChartStyle.treemap).help("Treemap")
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
+                .disabled(!showInspector)
+                .help("Chart style")
+                .accessibilityIdentifier("analysis.chartStyle")
             }
             ToolbarItem(placement: .primaryAction) {
                 Toggle(

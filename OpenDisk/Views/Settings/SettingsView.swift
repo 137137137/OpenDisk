@@ -5,7 +5,6 @@ struct SettingsView: View {
     @State private var isCheckingAccess = false
     @AppStorage("fda_show_prompt_at_startup") private var showPromptAtStartup = true
     @AppStorage(FreeSpaceInfo.defaultsKey) private var showFreeSpace = true
-    @AppStorage(ChartStyle.defaultsKey) private var chartStyle = ChartStyle.rings
     @State private var keyBindings = KeyBindingStore.shared
     @State private var language = AppLanguage.current
     @State private var exclusions = ScanExclusionStore.shared
@@ -72,13 +71,6 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("Chart style", selection: $chartStyle) {
-                    Text("Rings").tag(ChartStyle.rings)
-                    Text("Treemap").tag(ChartStyle.treemap)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("settings.chartStyle")
-
                 Toggle(isOn: $showFreeSpace) {
                     VStack(alignment: .leading) {
                         Text("Show free space on the chart")
@@ -89,7 +81,7 @@ struct SettingsView: View {
                     }
                 }
             } header: {
-                Label("Chart", systemImage: chartStyle == .rings ? "chart.pie" : "square.grid.3x2")
+                Label("Chart", systemImage: "chart.pie")
             }
 
             Section {
