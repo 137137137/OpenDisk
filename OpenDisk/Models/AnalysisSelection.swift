@@ -1,8 +1,14 @@
+/// Tracks selected filesystem paths separately from the row used for navigation.
+///
+/// A virtual row can receive focus without becoming a file selection. Resolve the
+/// selection against the current listing before acting on it.
 struct AnalysisSelection: Equatable {
     private(set) var paths: Set<String> = []
     private(set) var anchor: String?
+    private var rangeOrigin: String?
 
     mutating func reset(focusing path: String? = nil) {
+        rangeOrigin = nil
         anchor = path
         if let path, StorageLocation(id: path).filePath != nil {
             paths = [path]
@@ -12,10 +18,13 @@ struct AnalysisSelection: Equatable {
     }
 
     mutating func select(_ item: FolderItem, in listing: AnalysisListing, extending: Bool, toggling: Bool) {
-        if item.location.filePath != nil, extending, let anchor,
-           let start = listing.indices[anchor], let end = listing.indices[item.path] {
+        if item.location.filePath != nil, extending, let origin = rangeOrigin ?? anchor,
+           let start = listing.indices[origin], let end = listing.indices[item.path] {
+            rangeOrigin = origin
+            anchor = item.path
             paths = Set(listing.items[min(start, end)...max(start, end)].compactMap(\.location.filePath))
         } else if item.location.filePath != nil, toggling {
+            rangeOrigin = nil
             if !paths.insert(item.path).inserted { paths.remove(item.path) }
             anchor = paths.isEmpty ? nil : item.path
         } else {
@@ -24,6 +33,7 @@ struct AnalysisSelection: Equatable {
     }
 
     mutating func selectAll(in listing: AnalysisListing) {
+        rangeOrigin = nil
         paths = Set(listing.items.compactMap(\.location.filePath))
         if let anchor, !paths.contains(anchor) { self.anchor = nil }
     }
@@ -43,23 +53,30 @@ struct AnalysisSelection: Equatable {
         return paths.compactMap { listing.indices[$0] }.sorted().map { CollectedFile(listing.items[$0]) }
     }
 
+    /// Moves focus in display order, skipping virtual rows when extending the selection.
+    ///
+    /// During a Shift selection, the origin stays fixed as the anchor moves. Reversing
+    /// direction shrinks the range until the anchor crosses the origin.
     mutating func move(by offset: Int, extending: Bool, in listing: AnalysisListing) -> FolderItem? {
         let items = listing.items
         guard !items.isEmpty else { return nil }
         let current = anchor.flatMap { listing.indices[$0] }.map { items[$0] } ?? focused(in: listing)
         let index = current.flatMap { listing.indices[$0.path] } ?? (offset > 0 ? -1 : items.count)
-        let next = items[min(max(index + offset, 0), items.count - 1)]
-        if extending, let path = next.location.filePath {
-            paths.insert(path)
-            if let previous = current?.location.filePath { paths.insert(previous) }
-            anchor = path
-        } else {
-            reset(focusing: next.path)
+        var destination = min(max(index + offset, 0), items.count - 1)
+        if extending {
+            while items[destination].location.filePath == nil {
+                destination += offset > 0 ? 1 : -1
+                guard items.indices.contains(destination) else { return current }
+            }
+            if rangeOrigin == nil { rangeOrigin = current?.location.filePath }
         }
+        let next = items[destination]
+        select(next, in: listing, extending: extending, toggling: false)
         return next
     }
 
     mutating func remove(_ files: [CollectedFile]) {
+        rangeOrigin = nil
         paths.subtract(files.map(\.path))
         if paths.isEmpty || files.contains(where: { $0.path == anchor }) { anchor = nil }
     }

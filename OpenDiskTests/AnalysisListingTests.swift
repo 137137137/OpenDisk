@@ -64,6 +64,35 @@ struct AnalysisListingTests {
         #expect(selection.paths == [first.path, last.path])
     }
 
+    @Test("reversing Shift selection contracts the range and can cross its origin")
+    func reverseSelection() throws {
+        let middle = FolderItem(name: "c", path: "/test/c", size: 1536, isDirectory: false, itemCount: 0)
+        let list = try AnalysisListing.prepare(
+            request: #require(try listing().request), items: [first, middle, last], groups: [], caches: [], metadata: [:]
+        )
+        var selection = AnalysisSelection()
+        selection.reset(focusing: middle.path)
+        #expect(selection.move(by: 1, extending: true, in: list) == last)
+        #expect(selection.paths == [middle.path, last.path])
+        #expect(selection.move(by: -1, extending: true, in: list) == middle)
+        #expect(selection.paths == [middle.path])
+        #expect(selection.move(by: -1, extending: true, in: list) == first)
+        #expect(selection.paths == [first.path, middle.path])
+        #expect(selection.move(by: 1, extending: false, in: list) == middle)
+        #expect(selection.paths == [middle.path])
+    }
+
+    @Test("extending across a virtual row keeps the original file selected")
+    func extendAcrossVirtualEntry() throws {
+        let list = try listing()
+        var selection = AnalysisSelection()
+        selection.reset(focusing: first.path)
+        #expect(selection.move(by: 1, extending: true, in: list) == last)
+        #expect(selection.paths == [first.path, last.path])
+        #expect(selection.move(by: -1, extending: true, in: list) == first)
+        #expect(selection.paths == [first.path])
+    }
+
     @Test("background sorting checks the cancellation flag during comparisons")
     func cancelledBackgroundSort() {
         let cancellation = CancellationFlag()
