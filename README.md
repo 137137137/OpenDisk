@@ -26,15 +26,20 @@ OpenDisk scans your drive and shows you where the space went, so you can find th
 
 ## Install
 
-**Download** from [opendisk.app](https://opendisk.app), unzip, and open it. It offers to move itself into Applications and updates itself.
-
-**Homebrew**
+<p align="center">
+  <a href="https://opendisk.app/downloads/OpenDisk.zip"><img src="docs/download-badge.svg" alt="Direct download: OpenDisk.zip" height="48"></a>
+  &nbsp;&nbsp;
+  <a href="https://formulae.brew.sh/cask/opendisk"><img src="docs/homebrew-badge.svg" alt="Install with Homebrew" height="48"></a>
+  &nbsp;&nbsp;
+  <a href="https://apps.apple.com/app/opendisk/id6793260558"><img src="docs/mac-app-store-badge.svg" alt="Download on the Mac App Store" height="48"></a>
+</p>
 
 ```sh
 brew install --cask opendisk
 ```
 
-**Mac App Store:** [OpenDisk on the App Store](https://apps.apple.com/app/opendisk/id6793260558). Apple's sandbox means this version only scans the drives and folders you pick, so the download is the better choice if you want to scan your whole Mac.
+- **Direct download and Homebrew** scan your whole Mac. The app offers to move itself into Applications and updates itself.
+- **Mac App Store** runs in Apple's sandbox, so it only scans the drives and folders you pick.
 
 Requires macOS 14 or later, on Apple Silicon or Intel.
 

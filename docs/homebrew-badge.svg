@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="156.10054" height="40" viewBox="0 0 156.10054 40" role="img" aria-labelledby="homebrew-title">
+  <title id="homebrew-title">Install with Homebrew</title>
+  <rect x="0.5" y="0.5" width="155.10054" height="39" rx="6.5" fill="#000" stroke="#a6a6a6"/>
+  <g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 12.5 18.5 20 11 27.5"/><path d="M20.5 28.5h8"/>
+  </g>
+  <g fill="#fff" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="35.2" y="14.2" font-size="8.6" letter-spacing="0.15">Install with</text>
+    <text x="34.6" y="30.6" font-size="17.4" font-weight="500" letter-spacing="-0.25">Homebrew</text>
+  </g>
+</svg>
