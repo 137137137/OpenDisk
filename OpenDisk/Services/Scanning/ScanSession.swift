@@ -29,7 +29,7 @@ final class ScanSession {
     private let scanner: any DiskScanning
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var partialSequence = 0
+    @ObservationIgnored private var partialSequence: Int?
 
     init(scanner: any DiskScanning) {
         self.scanner = scanner
@@ -66,7 +66,7 @@ final class ScanSession {
         duration = 0
         hasExclusions = false
         progress = ScanProgress(scannedBytes: 0, itemsScanned: 0)
-        partialSequence = 0
+        partialSequence = nil
         let request = Task { [weak self, scanner] in
             guard let self else { return }
             defer {
@@ -119,7 +119,7 @@ final class ScanSession {
                     case .progress(let progress):
                         self.progress = progress
                     case .partial(let partial):
-                        guard partial.sequence > self.partialSequence else { return }
+                        if let last = self.partialSequence, partial.sequence <= last { return }
                         self.partialSequence = partial.sequence
                         update(.partial(partial.tree))
                     }

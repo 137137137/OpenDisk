@@ -19,12 +19,14 @@ private struct FakeScanner: DiskScanning {
 
 private final class GatedScanner: DiskScanning, Sendable {
     private let partialTree: FileTree?
+    private let partialSequence: Int
     private let finalResult: ScanResult
     private let stream: AsyncStream<Void>
     private let releaseGate: @Sendable () -> Void
 
-    init(partial: FileTree?, final: ScanResult) {
+    init(partial: FileTree?, sequence: Int = 1, final: ScanResult) {
         partialTree = partial
+        partialSequence = sequence
         finalResult = final
         var continuation: AsyncStream<Void>.Continuation!
         stream = AsyncStream { continuation = $0 }
@@ -39,7 +41,7 @@ private final class GatedScanner: DiskScanning, Sendable {
         onEvent: @escaping @Sendable (ScanEvent) -> Void
     ) async -> ScanResult {
         if let partialTree {
-            onEvent(.partial(PartialScanResult(sequence: 1, tree: partialTree)))
+            onEvent(.partial(PartialScanResult(sequence: partialSequence, tree: partialTree)))
         }
         for await _ in stream {}
         return finalResult
@@ -225,6 +227,27 @@ struct DiskAnalyzerTests {
         #expect(analyzer.isScanning == false)
         #expect(analyzer.rootItems.first?.size == 2_000_000)
         #expect(analyzer.scanDuration > 0)
+    }
+
+    @Test("a scanner may number its first partial result from zero or below", arguments: [0, -3])
+    func firstPartialSequenceIsUnconstrained(sequence: Int) async {
+        var partial = FileTree(rootName: "/Volumes/Test")
+        partial.addNode(name: "movie.mov", parent: FileTree.rootID, size: 900_000, isDirectory: false)
+        partial.rollUpDirectorySizes()
+
+        let scanner = GatedScanner(
+            partial: partial, sequence: sequence, final: Self.makeResult(rootPath: "/Volumes/Test")
+        )
+        let analyzer = DiskAnalyzer(scanner: scanner)
+
+        async let scanCompleted: Void = analyzer.scanDirectory("/Volumes/Test")
+        await waitUntil { !analyzer.rootItems.isEmpty }
+
+        #expect(analyzer.isScanning)
+        #expect(analyzer.rootItems.map(\.name) == ["movie.mov"])
+
+        scanner.release()
+        await scanCompleted
     }
 
     @Test("hides tiny files and hidden empty folders in partial results, keeps unsized folders")
