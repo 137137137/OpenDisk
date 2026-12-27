@@ -117,7 +117,9 @@ struct DuplicatesView: View {
             return Text("Looking for duplicates in \(scopeName)…")
         }
         let reclaimable = ByteFormatter.formatFileSize(groups.reduce(0) { $0 + $1.reclaimableBytes })
-        return Text("\(groups.count) sets of duplicates") + Text(verbatim: " · ") + Text("\(reclaimable) can be freed")
+        let count = Text("\(groups.count) sets of duplicates")
+        let space = Text("\(reclaimable) can be freed")
+        return Text("\(count) · \(space)")
     }
 
     private var progressView: some View {
@@ -143,8 +145,9 @@ struct DuplicatesView: View {
 
     private func groupHeader(_ group: DuplicateGroup) -> some View {
         HStack(spacing: 6) {
-            (Text("\(group.files.count) copies") + Text(verbatim: " · ")
-                + Text("\(ByteFormatter.formatFileSize(group.logicalSize)) each"))
+            let copies = Text("\(group.files.count) copies")
+            let size = Text("\(ByteFormatter.formatFileSize(group.logicalSize)) each")
+            Text("\(copies) · \(size)")
                 .fontWeight(.medium)
             if group.sharesStorage {
                 Image(systemName: "info.circle")

@@ -241,12 +241,12 @@ struct CollectorBar: View {
                         let amount = Text(ByteFormatter.formatFileSize(progress.processedBytes))
                             .fontWeight(.semibold)
                             .foregroundStyle(.primary)
-                        ((progress.disposal == .trash ? Text("Moved \(amount)") : Text("Deleted \(amount)"))
-                            + Text(verbatim: " · ")
-                            + Text("\(progress.completed) of \(progress.total)"))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
+                        let processed = progress.disposal == .trash ? Text("Moved \(amount)") : Text("Deleted \(amount)")
+                        let count = Text("\(progress.completed) of \(progress.total)")
+                        Text("\(processed) · \(count)")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .font(.caption)
                     }
                 }
                 Spacer()

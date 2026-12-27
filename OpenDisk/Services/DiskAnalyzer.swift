@@ -272,9 +272,13 @@ final class DiskAnalyzer {
     }
 
     private func displayCleanableSpace() {
-        let items = cacheEntries.map {
+        var items: [FolderItem] = cacheEntries.map {
             FolderItem(name: $0.name, path: $0.path, size: $0.size, isDirectory: true, itemCount: 0)
-        }.sorted { $0.size == $1.size ? $0.name < $1.name : $0.size > $1.size }
+        }
+        items.sort { lhs, rhs in
+            if lhs.size == rhs.size { return lhs.name < rhs.name }
+            return lhs.size > rhs.size
+        }
         rootItems = items
         displayedTotalBytes = items.reduce(0) { $0 + $1.size }
         displayVersion &+= 1
