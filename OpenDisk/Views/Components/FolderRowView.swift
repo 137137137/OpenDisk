@@ -72,6 +72,7 @@ struct FolderRowView: View {
     @Environment(\.listScale) private var scale
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.sidebarFolders) private var sidebarFolders
+    @Environment(ChartHover.self) private var chartHover: ChartHover?
     @State private var resolvedIcon: NSImage?
 
     private var isSynthetic: Bool { item.location.filePath == nil }
@@ -180,6 +181,14 @@ struct FolderRowView: View {
             guard !Task.isCancelled else { return }
             resolvedIcon = FileIcon.cached(for: item.path)
         }
+        .onHover { inside in
+            guard let chartHover, !isSynthetic else { return }
+            if inside {
+                if chartHover.listPath != item.path { chartHover.listPath = item.path }
+            } else {
+                chartHover.leaveList(item.path)
+            }
+        }
         .onTapGesture(count: 2, perform: onOpen)
         .simultaneousGesture(TapGesture().onEnded { onSelect() })
         .contextMenu { menuContent }
@@ -242,6 +251,8 @@ struct FolderRowView: View {
             shape.fill(Color(nsColor: isEmphasized
                 ? .selectedContentBackgroundColor
                 : .unemphasizedSelectedContentBackgroundColor))
+        } else if chartHover?.chartPath == item.path {
+            shape.fill(Color.primary.opacity(highContrast ? 0.2 : 0.1))
         } else if index.isMultiple(of: 2) == false {
             shape.fill(Color(nsColor: NSColor.alternatingContentBackgroundColors[1]))
         }

@@ -97,6 +97,8 @@ private struct TreemapSurface: View {
     let revision: Int
     let onSelectDirectory: (String) -> Void
 
+    @Environment(ChartHover.self) private var hover: ChartHover?
+
     @Environment(Collector.self) private var collector
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -106,6 +108,9 @@ private struct TreemapSurface: View {
     var body: some View {
         let highContrast = contrast == .increased
         let hovered = pointer.flatMap { layout.tile(at: $0) }
+        let linked = hovered == nil ? hover?.listPath.flatMap { path in
+            layout.tiles.first { $0.depth == 1 && $0.id == .entry(path) && $0.isVisible }
+        } : nil
         ZStack {
             TreemapCanvas(
                 layout: layout, dark: scheme == .dark, highContrast: highContrast,
@@ -120,6 +125,11 @@ private struct TreemapSurface: View {
                     .stroke(.primary.opacity(highContrast ? 1 : 0.75), lineWidth: 2)
                     .id(hovered.id)
                     .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+            if let linked {
+                Path(TreemapDrawing.path(for: linked))
+                    .stroke(.primary.opacity(highContrast ? 1 : 0.75), lineWidth: 2)
                     .allowsHitTesting(false)
             }
             if let hovered, let pointer {
@@ -137,8 +147,15 @@ private struct TreemapSurface: View {
         .contentShape(Rectangle())
         .onContinuousHover { phase in
             switch phase {
-            case .active(let point): pointer = point
-            case .ended: pointer = nil
+            case .active(let point):
+                pointer = point
+                let top = layout.tiles.first { $0.depth == 1 && $0.frame.contains(point) }
+                var path: String?
+                if let top, top.kind != .synthetic, case .entry(let entry) = top.id { path = entry }
+                if hover?.chartPath != path { hover?.chartPath = path }
+            case .ended:
+                pointer = nil
+                if hover?.chartPath != nil { hover?.chartPath = nil }
             }
         }
         .simultaneousGesture(SpatialTapGesture().onEnded { value in

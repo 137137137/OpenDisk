@@ -15,6 +15,7 @@ struct DiskAnalysisView: View {
     @State var analyzer: DiskAnalyzer
     @State var collector: Collector
     @State var drag = CollectorDrag()
+    @State var chartHover = ChartHover()
     var currentPath: String { analyzer.currentPath }
     @State var history = NavigationHistory()
     @State var pendingFocus: String?
@@ -198,6 +199,7 @@ struct DiskAnalysisView: View {
         ))
         .environment(collector)
         .environment(drag)
+        .environment(chartHover)
         .environment(metadataStore)
         .background {
             Button("Undo Collect") { collector.undo() }
