@@ -25,13 +25,45 @@ enum ProtectedPaths {
     /// Checks use lowercase paths and normalize known Data volume and `/private` aliases.
     /// A `nil` result only means the path passed this policy. ``FileDisposal`` also checks
     /// the path through its resolved parent and verifies the target's identity.
+    private static let home = normalized(UserHome.path)
+    private static let deepestProtectedDepth = max(3, depth(of: home) + 1)
+
+    private static func depth(of path: String) -> Int {
+        path.utf8.reduce(0) { $1 == UInt8(ascii: "/") ? $0 + 1 : $0 }
+    }
+
+    private static func isTooDeepToBeProtected(_ path: String) -> Bool {
+        let (slash, dot) = (UInt8(ascii: "/"), UInt8(ascii: "."))
+        var depth = 0
+        var component = -1
+        var dots = 0
+        var index = 0
+        var mayHavePrefix = false
+        for byte in path.utf8 {
+            if index == 1 { mayHavePrefix = byte | 0x20 == UInt8(ascii: "s") || byte | 0x20 == UInt8(ascii: "p") }
+            index += 1
+            if byte == slash {
+                if component == 0 || (component > 0 && component == dots && dots <= 2) { return false }
+                depth += 1
+                component = 0
+                dots = 0
+            } else {
+                guard component >= 0 else { return false }
+                component += 1
+                if byte == dot { dots += 1 }
+            }
+        }
+        guard component > 0, !(component == dots && dots <= 2) else { return false }
+        return depth > deepestProtectedDepth + (mayHavePrefix ? 3 : 0)
+    }
+
     static func reason(for path: String) -> Reason? {
+        if isTooDeepToBeProtected(path) { return nil }
         let p = normalized(path)
 
         if p == "/" { return .diskRoot }
         if systemRoots.contains(p) { return .systemFolder }
 
-        let home = normalized(UserHome.path)
         if p == home { return .homeFolder }
         if p == home + "/library" { return .userLibrary }
 

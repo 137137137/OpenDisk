@@ -17,9 +17,7 @@ struct FileDisposal: Sendable {
         private(set) var protections: [DuplicateProtection]
 
         init(_ file: CollectedFile, protection: DuplicateProtection? = nil) throws {
-            guard let path = file.location.filePath, path.hasPrefix("/"), file.size >= 0,
-                  !path.hasSuffix("/"), !path.contains("//"), !path.utf8.contains(0),
-                  !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
+            guard let path = file.location.filePath, file.size >= 0, Self.isCanonical(path)
             else { throw Failure.invalid }
             self.file = file
             identity = try FileSnapshot(path: path)
@@ -29,6 +27,28 @@ struct FileDisposal: Sendable {
         }
 
         /// Transfers all duplicate checks when a folder replaces a previously collected child.
+        private static func isCanonical(_ path: String) -> Bool {
+            let (slash, dot) = (UInt8(ascii: "/"), UInt8(ascii: "."))
+            var component = -1
+            var dots = 0
+            var sawSlash = false
+            for byte in path.utf8 {
+                if byte == 0 { return false }
+                if byte == slash {
+                    if component == 0 && sawSlash { return false }
+                    if component > 0 && component == dots && dots <= 2 { return false }
+                    sawSlash = true
+                    component = 0
+                    dots = 0
+                } else {
+                    guard sawSlash else { return false }
+                    component += 1
+                    if byte == dot { dots += 1 }
+                }
+            }
+            return component > 0 && !(component == dots && dots <= 2)
+        }
+
         mutating func inheritProtections(from child: Target) {
             protections.append(contentsOf: child.protections)
         }

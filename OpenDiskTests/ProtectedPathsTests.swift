@@ -123,4 +123,25 @@ struct ProtectedPathsTests {
         #expect(ProtectedPaths.reason(for: "/System/Volumes/Database/Applications") == nil)
         #expect(ProtectedPaths.reason(for: "/Volumes/External/Applications") == nil)
     }
+
+    @Test("long spellings of protected folders stay protected", arguments: [
+        "/Users/Shared/../../System/Library",
+        "/System/Volumes/Data/Users/Shared/../../Library",
+        "/private/var/db/../../var",
+        "/Applications/Utilities/./../../Applications/",
+        "/usr/local/bin/../../../usr//",
+    ])
+    func longSpellings(path: String) {
+        #expect(ProtectedPaths.isProtected(path))
+    }
+
+    @Test("deep ordinary paths are not protected", arguments: [
+        "/Users/someone/Documents/Projects/app/node_modules/.bin/tool",
+        "/System/Volumes/Data/Users/someone/Library/Caches/com.example/data/file.db",
+        "/private/var/folders/ab/cd/T/scratch/file.tmp",
+        "/opt/homebrew/Cellar/tool/1.0/bin/...",
+    ])
+    func deepPaths(path: String) {
+        #expect(!ProtectedPaths.isProtected(path))
+    }
 }
