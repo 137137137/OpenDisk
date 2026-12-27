@@ -173,11 +173,17 @@ enum FSEventsChangeJournal {
             return nil
         }
         return Changes(
-            changedDirectories: directories.sorted {
-                $0.components(separatedBy: "/").count < $1.components(separatedBy: "/").count
-            },
+            changedDirectories: Self.sortedByDepth(directories),
             subtreesToRescan: Array(subtrees)
         )
+    }
+
+    static func sortedByDepth(_ directories: some Sequence<String>) -> [String] {
+        let slash = UInt8(ascii: "/")
+        return directories
+            .map { path in (path: path, depth: path.utf8.reduce(0) { $1 == slash ? $0 + 1 : $0 }) }
+            .sorted { $0.depth < $1.depth }
+            .map(\.path)
     }
 
     static var currentEventID: UInt64 {
