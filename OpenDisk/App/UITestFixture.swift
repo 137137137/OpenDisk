@@ -8,9 +8,10 @@ struct UITestFixture: View {
     @State private var access = ScanAccess()
 
     var body: some View {
-        if let token = Self.token, let id = UUID(uuidString: token) {
-            let root = URL(fileURLWithPath: "/private/tmp/OpenDiskUITests-\(id.uuidString)", isDirectory: true)
-            if root.resolvingSymlinksInPath().path == root.path {
+        if let token = Self.token, let id = UUID(uuidString: token),
+           let path = ProcessInfo.processInfo.environment["OPENDISK_UI_TEST_ROOT"] {
+            let root = URL(fileURLWithPath: path, isDirectory: true)
+            if root.lastPathComponent == "OpenDiskUITests-\(id.uuidString)", root.resolvingSymlinksInPath().path == path {
                 let scanner = UITestScanner(
                     root: root.path, pauseFirstScan: ProcessInfo.processInfo.environment["OPENDISK_PAUSE_FIRST_SCAN"] == "1"
                 )

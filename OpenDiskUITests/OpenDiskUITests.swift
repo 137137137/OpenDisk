@@ -8,8 +8,9 @@ final class OpenDiskUITests: XCTestCase {
     ) throws {
         continueAfterFailure = false
         let id = UUID().uuidString
-        let root = URL(fileURLWithPath: "/private/tmp/OpenDiskUITests-\(id)", isDirectory: true)
         let manager = FileManager.default
+        let root = manager.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("OpenDiskUITests-\(id)", isDirectory: true)
         try manager.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? manager.removeItem(at: root) }
         try manager.createDirectory(at: root.appendingPathComponent("Projects"), withIntermediateDirectories: false)
@@ -19,6 +20,7 @@ final class OpenDiskUITests: XCTestCase {
 
         let app = XCUIApplication()
         app.launchEnvironment["OPENDISK_UI_TEST_ID"] = id
+        app.launchEnvironment["OPENDISK_UI_TEST_ROOT"] = root.path
         app.launchEnvironment["OPENDISK_PAUSE_FIRST_SCAN"] = pause ? "1" : "0"
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-inspector_visible", "YES"]
         app.launch()
