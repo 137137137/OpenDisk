@@ -18,6 +18,7 @@ struct TreemapLayout: Equatable {
         let expanded: Bool
         var frame: CGRect
         var isProtected = false
+        var destination: String?
 
         var isVisible: Bool { min(frame.width, frame.height) > 3 }
 
@@ -159,13 +160,23 @@ struct TreemapLayout: Equatable {
             let variant = entries.startIndex
             let color = first.branch
             let expanded = first.item?.children.isEmpty == false && bounds.width >= 64 && bounds.height >= 56
+            var shown = first.item
+            var name = first.name
+            if expanded {
+                while let current = shown, current.children.count == 1, let only = current.children.first,
+                      only.kind == .directory, !only.children.isEmpty, only.size >= current.size {
+                    name += " / " + only.name
+                    shown = only
+                }
+            }
             tiles.append(Tile(
-                id: first.id, name: first.name, bytes: first.bytes, depth: depth,
+                id: first.id, name: name, bytes: first.bytes, depth: depth,
                 kind: first.item?.kind ?? .synthetic, branch: color, variant: depth == 1 ? color : variant,
                 expanded: expanded, frame: bounds,
-                isProtected: first.item.map { $0.kind != .synthetic && ProtectedPaths.isProtected($0.path) } ?? false
+                isProtected: first.item.map { $0.kind != .synthetic && ProtectedPaths.isProtected($0.path) } ?? false,
+                destination: shown?.path == first.item?.path ? nil : shown?.path
             ))
-            if expanded, let item = first.item {
+            if expanded, let item = shown {
                 let inset = bounds.insetBy(dx: 4, dy: 4)
                 let content = inset.divided(atDistance: Self.header - 4, from: .minYEdge).remainder
                 layoutChildren(of: item, in: content, branch: color)

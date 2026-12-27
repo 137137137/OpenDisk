@@ -139,8 +139,8 @@ private struct TreemapSurface: View {
             }
         }
         .simultaneousGesture(SpatialTapGesture().onEnded { value in
-            guard let file = layout.tile(at: value.location)?.file, file.isDirectory else { return }
-            onSelectDirectory(file.path)
+            guard let tile = layout.tile(at: value.location), let file = tile.file, file.isDirectory else { return }
+            onSelectDirectory(tile.destination ?? file.path)
         })
         .fileDrag { point in
             guard let tile = layout.tile(at: point), !tile.isProtected else { return [] }
