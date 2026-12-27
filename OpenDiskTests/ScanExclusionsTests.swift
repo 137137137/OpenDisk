@@ -173,6 +173,19 @@ struct ScanExclusionsTests {
             #expect(ScanCache.peek(forRoot: root.path, exclusions: .none) == nil)
             let entry = try #require(ScanCache.load(forRoot: root.path, exclusions: exclusions))
             #expect(entry.tree.nodeCount == tree.nodeCount)
+            let opened = try #require(ScanCache.open(forRoot: root.path, exclusions: exclusions))
+            var replacement = FileTree(rootName: root.path)
+            replacement.addNode(name: "only.bin", parent: FileTree.rootID, size: 1, isDirectory: false)
+            ScanCache.save(
+                tree: replacement, forRoot: root.path, exclusions: exclusions,
+                header: ScanCache.Header(eventID: 2, capturedAt: Date(), fullScanSeconds: 1)
+            )
+            let pinned = try #require(opened.entry())
+            #expect(opened.header.eventID == 1)
+            #expect(pinned.header.eventID == 1)
+            #expect(pinned.tree.nodeCount == tree.nodeCount)
+            #expect(ScanCache.open(forRoot: root.path, exclusions: exclusions)?.header.eventID == 2)
+            ScanCache.save(tree: tree, forRoot: root.path, exclusions: exclusions, header: header)
             let url = try #require(ScanCache.cacheFileURL(forRoot: root.path, exclusions: exclusions))
             let original = try Data(contentsOf: url)
             for (offset, value) in [(12, Double.nan), (20, Double.infinity), (20, -1.0)] {

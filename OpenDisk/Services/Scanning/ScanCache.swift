@@ -20,22 +20,37 @@ enum ScanCache {
 
     private static let formatVersion: UInt32 = 4
 
-    static func load(forRoot rootPath: String, exclusions: ScanExclusions = .none) -> Entry? {
+    struct Snapshot: Sendable {
+        let header: Header
+        let fileBytes: Int
+        fileprivate let rootPath: String
+        fileprivate let treeData: Data
+
+        func entry() -> Entry? {
+            guard let tree = FileTree(serializedData: treeData) else {
+                Diagnostics.cache.notice("Invalid tree in cache for \(rootPath, privacy: .private)")
+                return nil
+            }
+            return Entry(tree: tree, header: header)
+        }
+    }
+
+    static func open(forRoot rootPath: String, exclusions: ScanExclusions = .none) -> Snapshot? {
         guard let data = readCache(rootPath, exclusions: exclusions),
               let parsed = parseHeader(data, forRoot: rootPath) else { return nil }
-        guard let tree = FileTree(serializedData: data[parsed.treeStart...]) else {
-            Diagnostics.cache.notice("Invalid tree in cache for \(rootPath, privacy: .private)")
-            return nil
-        }
-        return Entry(tree: tree, header: parsed.header)
+        return Snapshot(
+            header: parsed.header, fileBytes: data.count, rootPath: rootPath, treeData: data[parsed.treeStart...]
+        )
+    }
+
+    static func load(forRoot rootPath: String, exclusions: ScanExclusions = .none) -> Entry? {
+        open(forRoot: rootPath, exclusions: exclusions)?.entry()
     }
 
     static func peek(
         forRoot rootPath: String, exclusions: ScanExclusions = .none
     ) -> (header: Header, fileBytes: Int)? {
-        guard let data = readCache(rootPath, exclusions: exclusions),
-              let parsed = parseHeader(data, forRoot: rootPath) else { return nil }
-        return (parsed.header, data.count)
+        open(forRoot: rootPath, exclusions: exclusions).map { ($0.header, $0.fileBytes) }
     }
 
     private static func readCache(_ path: String, exclusions: ScanExclusions) -> Data? {
