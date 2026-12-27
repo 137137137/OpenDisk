@@ -22,28 +22,37 @@ final class FileMetadataStore {
     ///
     /// A later request for dates can refresh a cached entry. Clearing the store or publishing
     /// another batch changes the version and invalidates any outstanding reads.
-    func load(_ items: [FolderItem], includingLastOpenedDate: Bool) async {
+    private static let firstBatch = 200
+    private static let largestBatch = 5_000
+
+    func load(_ items: [FolderItem], includingLastOpenedDate: Bool, publishingProgressively: Bool) async {
         let current = version
         let existing = metadataByPath
         let withLastOpened = pathsWithLastOpenedDate
-        guard let updated = try? await inBackground({
-            var metadata = existing
-            var dates = withLastOpened
-            var changed = false
-            for item in items {
-                try Task.checkCancellation()
-                guard let path = item.location.filePath,
-                      metadata[path] == nil || (includingLastOpenedDate && !dates.contains(path)),
-                      let value = FileMetadata.read(atPath: path, includingLastOpenedDate: includingLastOpenedDate)
-                else { continue }
-                metadata[path] = value
-                if includingLastOpenedDate { dates.insert(path) }
-                changed = true
-            }
-            return (metadata: metadata, dates: dates, changed: changed)
-        }), !Task.isCancelled, current == version, updated.changed else { return }
-        metadataByPath = updated.metadata
-        pathsWithLastOpenedDate = updated.dates
-        version &+= 1
+        let pending = items.compactMap(\.location.filePath).filter {
+            existing[$0] == nil || (includingLastOpenedDate && !withLastOpened.contains($0))
+        }
+        guard !pending.isEmpty else { return }
+        var batchSize = publishingProgressively ? Self.firstBatch : pending.count
+        var start = 0
+        var revision = current
+        while start < pending.count {
+            let batch = Array(pending[start..<min(start + batchSize, pending.count)])
+            start += batch.count
+            batchSize = min(batchSize * 2, Self.largestBatch)
+            guard let loaded = try? await inBackground({
+                var metadata: [String: FileMetadata] = [:]
+                for path in batch {
+                    try Task.checkCancellation()
+                    metadata[path] = FileMetadata.read(atPath: path, includingLastOpenedDate: includingLastOpenedDate)
+                }
+                return metadata
+            }), !Task.isCancelled, revision == version else { return }
+            guard !loaded.isEmpty else { continue }
+            metadataByPath.merge(loaded) { $1 }
+            if includingLastOpenedDate { pathsWithLastOpenedDate.formUnion(loaded.keys) }
+            version &+= 1
+            revision = version
+        }
     }
 }

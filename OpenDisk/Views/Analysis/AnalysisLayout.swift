@@ -24,6 +24,7 @@ struct AnalysisLayout<Header: View>: View {
     private var storedColumns = FileListColumnSelection.defaultStoredValue
     @AppStorage(ListScale.defaultsKey) private var listScaleLevel = ListScale.defaultLevel
     @State private var listWidth: CGFloat = 0
+    @State private var selectionFiles = SelectionFilesCache()
 
     private var currentPath: String { analyzer.currentPath }
     private var listScale: ListScale { ListScale(level: listScaleLevel) }
@@ -55,7 +56,7 @@ struct AnalysisLayout<Header: View>: View {
         let listing = prepared.matches(path: currentPath, mode: mode, version: request.version)
             ? prepared : AnalysisListing()
         let items = listing.items
-        let selectionFiles = selection.files(in: listing)
+        let selectionFiles = selectionFiles.files(for: selection, in: listing)
         let kindWidth = FileColumns.kindWidth(for: listing.kindLabels, scale: listScale)
         let columns = FileListLayout.columnsThatFit(
             columnSelection.columns, in: listWidth, scale: listScale, kindWidth: kindWidth
@@ -153,7 +154,12 @@ struct AnalysisLayout<Header: View>: View {
         }
         .task(id: MetadataRequest(listing: listing.request, columns: columns)) {
             guard columns.contains(where: \.needsMetadata) else { return }
-            await metadataStore.load(items, includingLastOpenedDate: columns.contains(.lastOpened))
+            let sortsByMetadata: Bool
+            if case .column(let column) = displayedSort.field { sortsByMetadata = column.needsMetadata } else { sortsByMetadata = false }
+            await metadataStore.load(
+                items, includingLastOpenedDate: columns.contains(.lastOpened),
+                publishingProgressively: !sortsByMetadata || mode != .directory
+            )
         }
         .quickLookPreview($quickLookURL, in: listing.urls)
     }

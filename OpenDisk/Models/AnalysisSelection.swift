@@ -88,3 +88,22 @@ struct AnalysisSelection: Equatable {
             ?? listing.items[..<index].last { !removed.contains($0.path) }?.path
     }
 }
+
+@MainActor
+final class SelectionFilesCache {
+    private var selection: AnalysisSelection?
+    private var request: AnalysisListing.Request?
+    private var count = -1
+    private var files: [CollectedFile] = []
+
+    func files(for selection: AnalysisSelection, in listing: AnalysisListing) -> [CollectedFile] {
+        if self.selection == selection, request == listing.request, count == listing.items.count {
+            return files
+        }
+        self.selection = selection
+        request = listing.request
+        count = listing.items.count
+        files = selection.files(in: listing)
+        return files
+    }
+}
