@@ -48,7 +48,7 @@ struct FileListSort: Equatable {
             kinds.reserveCapacity(items.count)
             for item in items {
                 try Task.checkCancellation()
-                kinds.append(FileKind.description(for: item) ?? "")
+                kinds.append(FileKind.description(for: item))
             }
             let distinct = try Array(Set(kinds)).sortedCheckingCancellation {
                 $0.localizedStandardCompare($1) == .orderedAscending

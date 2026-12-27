@@ -105,7 +105,7 @@ struct FileListSortTests {
         var sort = FileListSort(field: .column(.kind), ascending: ascending)
         sort.ascending = ascending
         let sorted = try sort.sorted(items) { _ in nil }
-        let labels = sorted.map { FileKind.description(for: $0) ?? "" }
+        let labels = sorted.map { FileKind.description(for: $0) }
         for (left, right) in zip(labels, labels.dropFirst()) {
             let order = left.localizedStandardCompare(right)
             #expect(order != (ascending ? .orderedDescending : .orderedAscending))
