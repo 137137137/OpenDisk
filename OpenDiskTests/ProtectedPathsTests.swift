@@ -113,4 +113,14 @@ struct ProtectedPathsTests {
             .appendingPathComponent("ProtectedPathsTests-\(UUID().uuidString)").path
         #expect(ProtectedPaths.reason(for: tmp) == nil)
     }
+
+    @Test("case variants and Data volume aliases keep their protection")
+    func protectedAliases() {
+        #expect(ProtectedPaths.reason(for: "/applications") == .systemFolder)
+        #expect(ProtectedPaths.reason(for: "/System/Volumes/Data/Applications") == .systemFolder)
+        #expect(ProtectedPaths.reason(for: "/SYSTEM/Volumes/Data/USERS/Shared") == .userAccount)
+        #expect(ProtectedPaths.reason(for: "/System/Volumes/Data" + home + "/library") == .userLibrary)
+        #expect(ProtectedPaths.reason(for: "/System/Volumes/Database/Applications") == nil)
+        #expect(ProtectedPaths.reason(for: "/Volumes/External/Applications") == nil)
+    }
 }

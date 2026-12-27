@@ -1,12 +1,12 @@
 import Foundation
 
 enum ProtectedPaths {
-    private static let systemRoots: Set<String> = [
+    private static let systemRoots = Set([
         "/", "/System", "/Library", "/usr", "/bin", "/sbin", "/private",
         "/etc", "/var", "/tmp", "/cores", "/opt", "/dev", "/Network",
         "/Volumes", "/Applications", "/Users",
         "/System/Volumes", "/System/Applications", "/System/Library",
-    ]
+    ].map { $0.lowercased() })
 
     enum Reason: Equatable {
         case diskRoot
@@ -28,12 +28,12 @@ enum ProtectedPaths {
 
         let home = normalized(UserHome.path)
         if p == home { return .homeFolder }
-        if p == home + "/Library" { return .userLibrary }
+        if p == home + "/library" { return .userLibrary }
 
         switch parent(of: p) {
-        case "/Users":          return .userAccount
-        case "/Volumes":        return .mountedVolume
-        case "/System/Volumes": return .systemVolume
+        case "/users":          return .userAccount
+        case "/volumes":        return .mountedVolume
+        case "/system/volumes": return .systemVolume
         default: break
         }
 
@@ -63,9 +63,16 @@ enum ProtectedPaths {
     static func isProtected(_ path: String) -> Bool { reason(for: path) != nil }
 
     private static func normalized(_ path: String) -> String {
-        var p = (path as NSString).standardizingPath
+        var p = (path as NSString).standardizingPath.lowercased()
+        let dataVolume = "/system/volumes/data"
+        if p.hasPrefix(dataVolume + "/") {
+            p = String(p.dropFirst(dataVolume.count))
+        }
         while p.count > 1 && p.hasSuffix("/") { p.removeLast() }
-        return p
+        switch p {
+        case "/private/tmp", "/private/etc", "/private/var": return String(p.dropFirst("/private".count))
+        default: return p
+        }
     }
 
     private static func parent(of path: String) -> String {
