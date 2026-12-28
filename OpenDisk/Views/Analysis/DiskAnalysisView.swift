@@ -16,6 +16,7 @@ struct DiskAnalysisView: View {
     @State var collector: Collector
     @State var drag = CollectorDrag()
     @State var chartHover = ChartHover()
+    @Environment(\.controlActiveState) private var controlActiveState
     var currentPath: String { analyzer.currentPath }
     @State var history = NavigationHistory()
     @State var pendingFocus: String?
@@ -39,6 +40,18 @@ struct DiskAnalysisView: View {
             return AnalysisListing()
         }
         return prepared
+    }
+
+    private func chartStyleToggle(_ title: LocalizedStringKey, systemImage: String, style: ChartStyle) -> some View {
+        Toggle(isOn: Binding(get: { chartStyle == style }, set: { _ in chartStyle = style })) {
+            if chartStyle == style, showInspector, controlActiveState != .inactive {
+                Label(title, systemImage: systemImage).foregroundStyle(.white)
+            } else {
+                Label(title, systemImage: systemImage)
+            }
+        }
+        .tint(.accentColor)
+        .help(title)
     }
 
     init(
@@ -98,14 +111,11 @@ struct DiskAnalysisView: View {
                 .controlGroupStyle(.navigation)
             }
             ToolbarItem(placement: .primaryAction) {
-                Picker("Chart style", selection: $chartStyle) {
-                    Label("Rings", systemImage: "chart.pie").tag(ChartStyle.rings).help("Rings")
-                    Label("Treemap", systemImage: "rectangle.3.group").tag(ChartStyle.treemap).help("Treemap")
+                ControlGroup("Chart style") {
+                    chartStyleToggle("Rings", systemImage: "chart.pie", style: .rings)
+                    chartStyleToggle("Treemap", systemImage: "rectangle.3.group", style: .treemap)
                 }
-                .pickerStyle(.segmented)
-                .labelStyle(.iconOnly)
                 .disabled(!showInspector)
-                .help("Chart style")
                 .accessibilityIdentifier("analysis.chartStyle")
             }
             ToolbarItem(placement: .primaryAction) {
