@@ -24,7 +24,7 @@
 
 </div>
 
-OpenDisk scans your drive and shows you where the space went, so you can find the big stuff and delete it. It's a free alternative to DaisyDisk, and it scans about twice as fast.
+OpenDisk is a free, open-source disk space analyzer and duplicate file finder for macOS 14 and later. Scan a folder or an entire drive, switch between rings and a treemap, and review files before moving them to the Trash. Everything is scanned locally.
 
 ## Install
 
@@ -39,13 +39,13 @@ Requires macOS 14 or later, on Apple Silicon or Intel.
 
 ## Features
 
-- Scan a 1 TB drive in about 17 seconds. Results fill in while it's still scanning.
-- Rescan in a couple of seconds, because OpenDisk only looks at what changed since last time.
+- Watch results arrive during a scan. Rescans reuse previous results when macOS can reliably identify changes.
+- Find identical files with **Duplicates** (⇧⌘D). Compare their paths and see how much space you could recover by keeping one copy.
 - Switch between **Rings** and **Treemap** with the two chart buttons in the toolbar, at the top right of the window. Color the treemap by folder or by file kind in **Settings → Chart**.
 - Click into any folder to dig deeper, and hover to see exact sizes.
 - Search every file on the drive by name, with results as you type.
 - Drag files into the Collector and press ⌥⌘L to pin the list for review. Move them to Trash or delete them permanently. Failed items stay in the list with an explanation.
-- See purgeable space and caches, so the numbers match what macOS reports.
+- Review developer caches alongside macOS’s purgeable space estimate.
 - See external drives as soon as you plug them in.
 
 <p align="center">
@@ -53,6 +53,20 @@ Requires macOS 14 or later, on Apple Silicon or Intel.
   <br/>
   <em>In this sample treemap, rectangle size shows disk usage. Click a folder’s name to open it.</em>
 </p>
+
+## Find duplicate files on an external drive
+
+Scan the folder containing both copies, then press **⇧⌘D**. OpenDisk compares contents, so it can match files with different names. A group with three independent copies of a 1.2 GB movie could free 2.4 GB if you keep one.
+
+Check which copy your project uses. Right-click that file and choose **Keep This Copy, Collect the Others** only if the other paths are disposable. Review the Collector before moving anything to the Trash. Leave independent backups out of the search.
+
+OpenDisk checks files of at least 1 MiB. It skips hidden directories, packages such as Photos libraries and cloud-only files. Shared storage can reduce the estimated savings. [See a worked example](https://opendisk.app/guides/external-drive-duplicate-finder) or [troubleshoot missing results](https://opendisk.app/guides/opendisk-duplicates-skipped).
+
+## Storage guides
+
+- [Find local AI models](https://opendisk.app/guides/local-ai-models-mac) and [review Codex storage without signing out](https://opendisk.app/guides/codex-storage-mac).
+- [Measure Xcode build output and simulator data](https://opendisk.app/guides/xcode-storage) or [check Docker's disk image](https://opendisk.app/guides/docker-disk-space-mac).
+- [Browse all Mac storage guides](https://opendisk.app/guides).
 
 ## Speed
 
@@ -63,7 +77,7 @@ Full scan of a 1 TB drive on an Apple Silicon Mac, with a cold cache.
 | **OpenDisk** | **17s** |
 | DaisyDisk | 37s |
 
-Rescanning the same drive with OpenDisk is 20 to 28 times faster than the first scan.
+Timings depend on the number of files, directory layout, hardware and permissions. Our [reproducible 10,000-file test](https://opendisk.app/guides/mac-folder-scan-benchmark) isolates folder traversal and includes raw timings. It measures a different workload from the whole-drive comparison above.
 
 ## Good to know
 
