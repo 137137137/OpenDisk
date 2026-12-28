@@ -562,6 +562,38 @@ struct CollectorTests {
         #expect(!CleanableCacheCatalog.locations.contains { $0.path.hasSuffix("/Xcode/Archives") })
     }
 
+    @Test("Purgeable Space keeps Hugging Face credentials and models out of the Collector")
+    func huggingFaceCredentialsAreNotCaches() throws {
+        let root = UserHome.path + "/.cache"
+        var tree = FileTree(rootName: root)
+        let hub = tree.addNode(name: "huggingface", parent: FileTree.rootID, size: 0, isDirectory: true)
+        for name in ["token", "stored_tokens", "hub"] {
+            tree.addNode(name: name, parent: hub, size: 4096, isDirectory: name == "hub")
+        }
+        tree.rollUpDirectorySizes()
+        let listing = try DirectoryListing.build(result: ScanResult(rootPath: root, tree: tree), node: FileTree.rootID, partial: false)
+        #expect(listing.items.contains { $0.path == root + "/huggingface" })
+        #expect(listing.caches.isEmpty)
+        #expect(!listing.items.contains { $0.location == .purgeableSpace })
+    }
+
+    @Test("Hugging Face settings protect the containing cache without suppressing unrelated entries")
+    func customAuthLocations() {
+        let home = "/Users/Example"
+        let cache = home + "/Library/Caches/pip"
+        for environment in [
+            ["HF_HOME": cache + "/hub-data"],
+            ["HF_TOKEN_PATH": "~/Library/Caches/Pip/auth/../token"],
+            ["XDG_CACHE_HOME": DataVolume.mountPoint + cache],
+        ] {
+            let paths = CleanableCacheCatalog.locations(home: home, environment: environment).map(\.path)
+            #expect(!paths.contains(cache))
+            #expect(paths.contains(home + "/Library/Caches/Homebrew"))
+        }
+        let sibling = ["HF_TOKEN_PATH": cache + "-other/token"]
+        #expect(CleanableCacheCatalog.locations(home: home, environment: sibling).contains { $0.path == cache })
+    }
+
     @Test("cancelling a disposal leaves unstarted items in the collector")
     func cancelDisposal() async throws {
         let root = try makeTempRoot()

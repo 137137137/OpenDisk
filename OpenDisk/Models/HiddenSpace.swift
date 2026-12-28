@@ -55,9 +55,23 @@ enum CleanableCacheCatalog {
         let path: String
     }
 
-    static var locations: [Location] {
-        let home = UserHome.path
-        return [
+    static let locations = locations(home: UserHome.path, environment: ProcessInfo.processInfo.environment)
+
+    static func locations(home: String, environment: [String: String]) -> [Location] {
+        func normalized(_ path: String) -> String {
+            let expanded = path.hasPrefix("~/") ? home + path.dropFirst() : path
+            let url = URL(fileURLWithPath: expanded, isDirectory: false).standardizedFileURL
+            return DataVolume.removingMountPoint(from: url.path).lowercased()
+        }
+
+        let cache = environment["XDG_CACHE_HOME"] ?? home + "/.cache"
+        let hubHome = environment["HF_HOME"] ?? cache + "/huggingface"
+        let protected = [hubHome, environment["HF_TOKEN_PATH"]].compactMap { path -> String? in
+            guard let path, !path.isEmpty else { return nil }
+            return normalized(path)
+        }
+
+        let candidates = [
             Location(name: String(localized: "Homebrew Cache"), path: home + "/Library/Caches/Homebrew"),
             Location(name: String(localized: "npm Cache"), path: home + "/.npm/_cacache"),
             Location(name: String(localized: "Yarn Cache"), path: home + "/Library/Caches/Yarn"),
@@ -75,10 +89,13 @@ enum CleanableCacheCatalog {
             Location(name: String(localized: "Puppeteer Browsers"), path: home + "/.cache/puppeteer"),
             Location(name: String(localized: "Chrome Cache"), path: home + "/Library/Caches/Google/Chrome"),
             Location(name: String(localized: "Safari Cache"), path: home + "/Library/Caches/com.apple.Safari"),
-            Location(name: String(localized: "Hugging Face Cache"), path: home + "/.cache/huggingface"),
             Location(name: String(localized: "PyTorch Hub Cache"), path: home + "/.cache/torch"),
             Location(name: String(localized: "User Logs"), path: home + "/Library/Logs"),
             Location(name: String(localized: "System Caches"), path: "/Library/Caches"),
         ]
+        return candidates.filter { candidate in
+            let directory = normalized(candidate.path)
+            return !protected.contains { $0.isAtOrInside(directory) }
+        }
     }
 }
