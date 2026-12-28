@@ -30,7 +30,18 @@ extension CollectorBar {
                 if collector.isEmpty { hintView } else { footerRow }
             case .deleting:  deletingView
             case .done:
-                if let lastResult { CollectorOutcome(result: lastResult) }
+                if isEmptyingTrash {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text("Emptying the Trash…").fontWeight(.medium)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.callout)
+                } else if let lastResult, offersTrash {
+                    trashedView(lastResult)
+                } else if let lastResult {
+                    CollectorOutcome(result: lastResult)
+                }
             }
         }
     }
@@ -95,6 +106,37 @@ extension CollectorBar {
             }
             .accessibilityIdentifier("collector.delete")
             .disabled(collector.isEmpty || collector.isDeleting)
+        }
+    }
+
+    private func trashedView(_ result: Collector.Result) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                CollectorOutcome(result: result)
+                Button("Dismiss", systemImage: "xmark", action: dismissResult)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Dismiss")
+                    .accessibilityIdentifier("collector.dismissResult")
+            }
+            HStack(spacing: 12) {
+                Text("Empty the Trash to free this space.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if canEmptyTrash {
+                    Button("Empty Trash…", action: confirmEmptyTrash)
+                        .fixedSize()
+                        .disabled(isMeasuringTrash)
+                        .accessibilityIdentifier("collector.emptyTrash")
+                } else {
+                    Button("Open Trash", action: TrashBin.openInFinder)
+                        .fixedSize()
+                        .accessibilityIdentifier("collector.openTrash")
+                }
+            }
         }
     }
 

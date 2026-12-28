@@ -10,6 +10,7 @@ struct CollectorBar: View {
     let collector: Collector
     let availableHeight: CGFloat
     var isTargeted: Bool = false
+    var trashBin = TrashBin(directories: [TrashBin.homeDirectory])
     var onDeleted: (Collector.Result) -> Void
 
     @State var confirmationRevision = 0
@@ -22,6 +23,13 @@ struct CollectorBar: View {
     @State var listPinned = false
     @State var previewVisible = false
     @State var runningApps: [String] = []
+    @State var trashContents: TrashBin.Contents?
+    @State private var resultVersion = 0
+    @State private var resultRevision = 0
+    @State var canEmptyTrash = false
+    @State var isMeasuringTrash = false
+    @State var isEmptyingTrash = false
+    @State var showEmptyTrash = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
 
@@ -29,7 +37,7 @@ struct CollectorBar: View {
 
     var phase: Phase {
         if collector.isDeleting { return .deleting }
-        return lastResult == nil ? .idle : .done
+        return lastResult == nil && !isEmptyingTrash ? .idle : .done
     }
 
     var shape: RoundedRectangle {
@@ -118,6 +126,15 @@ struct CollectorBar: View {
             }
             .onChange(of: collector.revision) {
                 if confirmationRevision != collector.revision { showConfirm = false }
+                if offeredTrash, !isEmptyingTrash, collector.revision != resultRevision { dismissResult() }
+            }
+            .confirmationDialog(
+                "Empty the Trash?", isPresented: $showEmptyTrash, titleVisibility: .visible, presenting: trashContents
+            ) { contents in
+                Button("Empty Trash", role: .destructive) { emptyTrash(contents) }
+                Button("Cancel", role: .cancel) {}
+            } message: { contents in
+                Text("Everything in the Trash (\(ByteFormatter.formatFileSize(contents.bytes))) will be permanently deleted, including items you put there outside OpenDisk. You can’t undo this.")
             }
             .confirmationDialog(
                 "Delete \(collector.count) items?",
@@ -152,12 +169,69 @@ struct CollectorBar: View {
         let revision = confirmationRevision
         Task {
             guard let result = await collector.deleteAll(disposal, confirmedAt: revision) else { return }
-            lastResult = result
+            canEmptyTrash = disposal == .trash ? await trashBin.hasReadableItems() : false
+            show(result)
             A11y.announce(CollectorOutcome(result: result).announcement)
             if result.processedCount > 0 { onDeleted(result) }
             if !result.failures.isEmpty { listPinned = true }
-            try? await Task.sleep(for: .seconds(2))
-            lastResult = nil
+            if offersTrash { return }
+            await dismissResult(after: .seconds(2))
+        }
+    }
+
+    private var offeredTrash: Bool {
+        guard let lastResult else { return false }
+        return lastResult.disposal == .trash && lastResult.processedCount > 0
+    }
+
+    var offersTrash: Bool { offeredTrash && collector.isEmpty }
+
+    func confirmEmptyTrash() {
+        guard !isMeasuringTrash else { return }
+        isMeasuringTrash = true
+        Task {
+            let contents = await trashBin.contents()
+            isMeasuringTrash = false
+            guard offersTrash else { return }
+            guard let contents else { return dismissResult() }
+            trashContents = contents
+            showEmptyTrash = true
+        }
+    }
+
+    private func show(_ result: Collector.Result) {
+        resultVersion += 1
+        resultRevision = collector.revision
+        lastResult = result
+    }
+
+    private func dismissResult(after delay: Duration) async {
+        let version = resultVersion
+        try? await Task.sleep(for: delay)
+        if version == resultVersion { dismissResult() }
+    }
+
+    func dismissResult() {
+        lastResult = nil
+        trashContents = nil
+        showEmptyTrash = false
+    }
+
+    private func emptyTrash(_ contents: TrashBin.Contents) {
+        guard !isEmptyingTrash else { return }
+        isEmptyingTrash = true
+        Task {
+            let outcome = await trashBin.empty(contents)
+            isEmptyingTrash = false
+            trashContents = nil
+            let result = Collector.Result(
+                disposal: .delete, processedBytes: outcome.removedBytes,
+                processedCount: outcome.removedCount, failures: outcome.failures
+            )
+            show(result)
+            A11y.announce(CollectorOutcome(result: result).announcement)
+            if result.processedCount > 0 { onDeleted(result) }
+            await dismissResult(after: .seconds(result.failures.isEmpty ? 2 : 6))
         }
     }
 }
