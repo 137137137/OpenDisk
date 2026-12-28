@@ -34,10 +34,20 @@ enum VolumeAttributes {
         return UInt64(info.st_ino)
     }
 
+    static func usedBytes(ofVolumeAt path: String) -> Int64? {
+        var request = attrlist()
+        request.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
+        request.volattr = attrgroup_t(ATTR_VOL_INFO) | attrgroup_t(ATTR_VOL_SPACEUSED)
+        var reply = [UInt8](repeating: 0, count: MemoryLayout<UInt32>.size + MemoryLayout<off_t>.size)
+        guard getattrlist(path, &request, &reply, reply.count, 0) == 0 else { return nil }
+        return reply.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: MemoryLayout<UInt32>.size, as: Int64.self) }
+    }
+
     struct Mount: Sendable {
         let path: String
         let fileSystem: String
         let flags: UInt32
+        var device = ""
     }
 
     static let diskFileSystems: Set<String> = ["apfs", "hfs", "exfat", "msdos", "ntfs", "udf", "cd9660"]
@@ -59,7 +69,8 @@ enum VolumeAttributes {
             Mount(
                 path: string(mount.f_mntonname),
                 fileSystem: string(mount.f_fstypename),
-                flags: mount.f_flags
+                flags: mount.f_flags,
+                device: string(mount.f_mntfromname)
             )
         }
     }

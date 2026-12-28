@@ -78,6 +78,7 @@ struct ScanResultsView<Header: View>: View {
             FolderRowView(
                 item: item,
                 index: indices[item.path] ?? 0,
+                locationDetail: item.detail,
                 isSelected: selectedPaths.contains(item.path)
                     || (item.location.filePath == nil && focusedPath == item.path),
                 columns: columns,

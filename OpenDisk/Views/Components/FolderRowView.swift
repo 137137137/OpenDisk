@@ -128,7 +128,7 @@ struct FolderRowView: View {
 
             HStack(spacing: 6) {
                 Text(item.name)
-                    .help(item.location.filePath ?? item.name)
+                    .help(item.location.filePath ?? item.location.explanation ?? item.name)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(primaryStyle)
@@ -137,6 +137,7 @@ struct FolderRowView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .foregroundStyle(tertiaryStyle)
+                        .help(locationDetail)
                         .layoutPriority(-1)
                 }
             }
@@ -279,14 +280,9 @@ struct FolderRowView: View {
     @ViewBuilder
     private var icon: some View {
         if isSynthetic {
-            if item.isDirectory {
-                Image(nsImage: FileIcon.folder)
-                    .resizable()
-                    .interpolation(.high)
-            } else {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(isEmphasized ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tint))
-            }
+            Image(nsImage: FileIcon.folder)
+                .resizable()
+                .interpolation(.high)
         } else {
             Image(nsImage: resolvedIcon
                 ?? FileIcon.cached(for: item.path)

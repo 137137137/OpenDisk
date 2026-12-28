@@ -28,18 +28,35 @@ struct DirectoryListing: Sendable {
             ))
         }
         let caches = node == FileTree.rootID ? cacheEntries(in: result) : []
-        if !caches.isEmpty {
-            let bytes = caches.reduce(0) { $0 + $1.size }
-            let row = FolderItem(
-                name: StorageLocation.purgeableSpace.displayName, path: StorageLocation.purgeableSpace.id,
-                size: bytes, isDirectory: true, itemCount: caches.count
-            )
-            items.insert(row, at: items.firstIndex { $0.size <= bytes } ?? items.endIndex)
-        }
+        placePurgeable(caches: caches, system: 0, in: &items)
         if node == FileTree.rootID, !partial, !items.isEmpty {
             placeDuplicates(nil, in: &items)
         }
         return DirectoryListing(items: items, caches: caches, total: tree.size(of: node))
+    }
+
+    static func placePurgeable(caches: [CollectedFile], system: Int64, in items: inout [FolderItem]) {
+        items.removeAll { $0.location == .purgeableSpace }
+        guard !caches.isEmpty || system > 0 else { return }
+        let bytes = caches.reduce(system) { $0 + $1.size }
+        var row = FolderItem(
+            name: StorageLocation.purgeableSpace.displayName, path: StorageLocation.purgeableSpace.id,
+            size: bytes, isDirectory: true, itemCount: caches.count + (system > 0 ? 1 : 0)
+        )
+        row.sizeIsEstimate = system > 0
+        items.insert(row, at: items.firstIndex { $0.sizeIsKnown && $0.size <= bytes } ?? items.endIndex)
+    }
+
+    static func placeHidden(_ entries: [FolderItem], in items: inout [FolderItem]) {
+        items.removeAll { $0.location == .hiddenSpace }
+        let bytes = entries.reduce(0) { $0 + $1.size }
+        guard bytes > 0 else { return }
+        var row = FolderItem(
+            name: StorageLocation.hiddenSpace.displayName, path: StorageLocation.hiddenSpace.id,
+            size: bytes, isDirectory: true, itemCount: entries.count
+        )
+        row.sizeIsEstimate = true
+        items.insert(row, at: items.firstIndex { $0.sizeIsKnown && $0.size <= bytes } ?? items.endIndex)
     }
 
     static func placeDuplicates(_ total: DuplicateTotal?, in items: inout [FolderItem]) {

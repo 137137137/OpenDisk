@@ -68,7 +68,8 @@ struct AnalysisListing: Sendable {
                 listing.items = try items.filter { item in
                     try Task.checkCancellation()
                     if item.location == .purgeableSpace {
-                        return !caches.allSatisfy { request.collected.contains($0.path) }
+                        return item.itemCount > caches.count
+                            || !caches.allSatisfy { request.collected.contains($0.path) }
                     }
                     return !request.collected.contains(item.path)
                 }

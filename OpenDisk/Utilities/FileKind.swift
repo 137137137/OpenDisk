@@ -5,7 +5,8 @@ enum FileKind {
     private static let cache = Mutex<[String: String]>([:])
 
     static func description(for item: FolderItem) -> String {
-        if item.location == .purgeableSpace { return String(localized: "Purgeable") }
+        if item.location == .hiddenSpace { return String(localized: "Hidden") }
+        if [.purgeableSpace, .systemPurgeable].contains(item.location) { return String(localized: "Purgeable") }
         if item.location == .duplicateFiles { return String(localized: "Duplicates") }
         if item.location.filePath == nil { return item.isDirectory ? String(localized: "Folder") : "—" }
         let ext = (item.name as NSString).pathExtension.lowercased()

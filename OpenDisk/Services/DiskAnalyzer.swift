@@ -27,6 +27,9 @@ final class DiskAnalyzer {
     private(set) var completionVersion = 0
     private(set) var isPreparingDirectory = false
     private(set) var cacheEntries: [CollectedFile] = []
+    private(set) var hiddenSpace: HiddenSpace?
+    private let measureHiddenSpace: HiddenSpace.Measure
+    @ObservationIgnored private var hiddenSpaceTask: Task<Void, Never>?
     private var snapshot: ScanResult?
     @ObservationIgnored private var duplicatesToReopen: String?
     @ObservationIgnored private var duplicateTotal: DuplicateTotal?
@@ -39,8 +42,10 @@ final class DiskAnalyzer {
 
     init(
         rootPath: String = "/", scanner: any DiskScanning = ScanEngine(),
-        skeleton: @escaping @Sendable (String) async -> DirectoryListing? = DirectoryListing.skeleton(forRoot:)
+        skeleton: @escaping @Sendable (String) async -> DirectoryListing? = DirectoryListing.skeleton(forRoot:),
+        measureHiddenSpace: @escaping HiddenSpace.Measure = HiddenSpace.measure
     ) {
+        self.measureHiddenSpace = measureHiddenSpace
         scan = ScanSession(scanner: scanner)
         self.skeleton = skeleton
         currentLocation = .file(rootPath)
@@ -131,6 +136,8 @@ final class DiskAnalyzer {
         awaitingCompletion = false
         duplicatesToReopen = nil
         estimateTask?.cancel()
+        hiddenSpaceTask?.cancel()
+        hiddenSpace = nil
         skeletonTask?.cancel()
         skeletonTask = nil
         cancelDisplay()
@@ -184,22 +191,22 @@ final class DiskAnalyzer {
     func navigateToPath(_ path: String) -> Bool {
         let location = StorageLocation(id: path)
         switch location {
-        case .purgeableSpace:
-            guard !cacheEntries.isEmpty else { return false }
+        case .purgeableSpace, .hiddenSpace:
+            guard hasBreakdown(location) else { return false }
             cancelDisplay()
             currentLocation = location
             if awaitingCompletion {
                 clearDisplay()
                 refreshDisplayedItems()
             } else {
-                displayCleanableSpace()
+                displayBreakdown()
             }
         case .file(let path):
             guard let snapshot, let node = nodeID(forPath: path), snapshot.tree.isDirectory(node) else { return false }
             currentLocation = location
             display(snapshot, node: node)
             prioritize(path)
-        case .duplicateFiles, .freeSpace, .invalid:
+        case .duplicateFiles, .freeSpace, .systemPurgeable, .otherVolume, .unreadableSpace, .invalid:
             return false
         }
         return true
@@ -221,7 +228,7 @@ final class DiskAnalyzer {
 
     private func refreshDisplayedItems() {
         guard let snapshot else { return }
-        if currentLocation == .purgeableSpace {
+        if currentLocation.filePath == nil {
             display(snapshot, node: FileTree.rootID)
         } else if let node = nodeID(forPath: currentPath), snapshot.tree.isDirectory(node) {
             display(snapshot, node: node)
@@ -239,7 +246,7 @@ final class DiskAnalyzer {
         let path = currentPath
         let partial = resultIsPartial
         let tree = result.tree
-        if currentLocation != .purgeableSpace {
+        if currentLocation.filePath != nil {
             prepareChart(tree, node: node, name: currentLocation.displayName, path: path)
         }
 
@@ -290,14 +297,15 @@ final class DiskAnalyzer {
         displayTask = nil
         isPreparingDirectory = false
         if node == FileTree.rootID { cacheEntries = listing.caches }
-        if currentLocation == .purgeableSpace && !cacheEntries.isEmpty {
-            displayCleanableSpace()
+        if hasBreakdown(currentLocation) {
+            displayBreakdown()
         } else {
-            if currentLocation == .purgeableSpace, let snapshot {
+            if currentLocation.filePath == nil, let snapshot {
                 currentLocation = .file(snapshot.rootPath)
                 prepareChart(snapshot.tree, node: node, name: currentLocation.displayName, path: currentPath)
             }
             rootItems = listing.items
+            if node == FileTree.rootID { placeHiddenSpace() }
             if let duplicateTotal, rootItems.contains(where: { $0.location == .duplicateFiles }) {
                 DirectoryListing.placeDuplicates(duplicateTotal, in: &rootItems)
             }
@@ -308,6 +316,7 @@ final class DiskAnalyzer {
             awaitingCompletion = false
             completionVersion &+= 1
             estimateDuplicates()
+            findHiddenSpace()
         }
     }
 
@@ -331,21 +340,58 @@ final class DiskAnalyzer {
         displayVersion &+= 1
     }
 
-    private func displayCleanableSpace() {
-        var items: [FolderItem] = cacheEntries.map {
-            FolderItem(name: $0.name, path: $0.path, size: $0.size, isDirectory: true, itemCount: 0)
+    private func findHiddenSpace() {
+        guard let snapshot, !resultIsPartial else { return }
+        let measure = measureHiddenSpace
+        let scannedBytes = scan.hasExclusions ? nil : snapshot.tree.size(of: FileTree.rootID)
+        hiddenSpaceTask?.cancel()
+        hiddenSpaceTask = Task { [weak self] in
+            let found = await measure(HiddenSpace.Request(
+                rootPath: snapshot.rootPath, scannedBytes: scannedBytes,
+                unreadableDirectories: snapshot.unreadableDirectories
+            ))
+            guard let self, let found, !Task.isCancelled else { return }
+            self.hiddenSpace = found
+            if self.currentLocation == .purgeableSpace {
+                self.displayBreakdown()
+            } else if self.currentLocation == .file(snapshot.rootPath), !self.rootItems.isEmpty {
+                self.placeHiddenSpace()
+                self.displayVersion &+= 1
+            }
         }
-        items.sort { lhs, rhs in
+    }
+
+    private func placeHiddenSpace() {
+        guard let hiddenSpace else { return }
+        DirectoryListing.placePurgeable(caches: cacheEntries, system: hiddenSpace.purgeableBytes, in: &rootItems)
+        DirectoryListing.placeHidden(hiddenSpace.items, in: &rootItems)
+    }
+
+    private func breakdown(of location: StorageLocation) -> [FolderItem] {
+        switch location {
+        case .purgeableSpace:
+            cacheEntries.map {
+                FolderItem(name: $0.name, path: $0.path, size: $0.size, isDirectory: true, itemCount: 0)
+            } + [hiddenSpace?.purgeableItem].compactMap { $0 }
+        case .hiddenSpace: hiddenSpace?.items ?? []
+        default: []
+        }
+    }
+
+    private func hasBreakdown(_ location: StorageLocation) -> Bool { !breakdown(of: location).isEmpty }
+
+    private func displayBreakdown() {
+        let items = breakdown(of: currentLocation).sorted { lhs, rhs in
             if lhs.size == rhs.size { return lhs.name < rhs.name }
             return lhs.size > rhs.size
         }
         rootItems = items
         displayedTotalBytes = items.reduce(0) { $0 + $1.size }
         displayVersion &+= 1
-        chartRoot = cleanableChartRoot(items: items, total: displayedTotalBytes)
+        chartRoot = breakdownChart(items: items, total: displayedTotalBytes)
     }
 
-    private func cleanableChartRoot(items: [FolderItem], total: Int64) -> ChartItem? {
+    private func breakdownChart(items: [FolderItem], total: Int64) -> ChartItem? {
         guard total > 0 else { return nil }
         var children: [ChartItem] = []
         var cursor = 0.0
@@ -355,14 +401,13 @@ final class DiskAnalyzer {
                 name: item.name, path: item.path, size: item.size,
                 depth: 1, relStart: cursor, relSize: share,
                 fractionOfRoot: share / 100,
-                kind: item.isDirectory ? .directory : .file,
+                kind: item.location.filePath == nil ? .synthetic : (item.isDirectory ? .directory : .file),
                 hasHiddenChildren: false, children: []
             ))
             cursor += share
         }
         return ChartItem(
-            name: StorageLocation.purgeableSpace.displayName,
-            path: StorageLocation.purgeableSpace.id,
+            name: currentLocation.displayName, path: currentLocation.id,
             size: total, depth: 0, relStart: 0, relSize: 100,
             fractionOfRoot: 1, kind: .synthetic,
             hasHiddenChildren: false, children: children

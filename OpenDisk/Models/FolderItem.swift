@@ -11,6 +11,7 @@ struct FolderItem: Identifiable, Hashable, Sendable {
     let itemCount: Int
     var sizeIsKnown: Bool = true
     var sizeIsEstimate = false
+    var detail: String?
 
     init(name: String, path: String, size: Int64, isDirectory: Bool, itemCount: Int, sizeIsKnown: Bool = true) {
         self.name = name
@@ -22,6 +23,6 @@ struct FolderItem: Identifiable, Hashable, Sendable {
     }
 
     var formattedSize: String {
-        (sizeIsEstimate ? "~" : "") + ByteFormatter.formatFileSize(size)
+        (sizeIsEstimate && size > 0 ? "~" : "") + ByteFormatter.formatFileSize(size)
     }
 }

@@ -196,7 +196,7 @@ Apply that order when admitting candidates, merging partitions, and rendering re
 
 ### Treat collection and disposal as separate actions
 
-[StorageLocation](../OpenDisk/Models/HiddenSpace.swift) distinguishes files from virtual rows. Only real paths can become disposal targets. Collecting files is undoable. Confirming disposal binds the chosen method to a specific collection revision.
+[StorageLocation](../OpenDisk/Models/StorageLocation.swift) distinguishes files from virtual rows. Only real paths can become disposal targets. Collecting files is undoable. Confirming disposal binds the chosen method to a specific collection revision.
 
 ```mermaid
 flowchart LR

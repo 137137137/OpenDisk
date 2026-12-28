@@ -7,6 +7,10 @@ import Foundation
 enum StorageLocation: Hashable, Codable, Sendable {
     case file(String)
     case purgeableSpace
+    case systemPurgeable
+    case hiddenSpace
+    case otherVolume(String)
+    case unreadableSpace
     case duplicateFiles
     case freeSpace
     case invalid(String)
@@ -14,16 +18,30 @@ enum StorageLocation: Hashable, Codable, Sendable {
     init(id: String) {
         switch id {
         case Self.purgeableSpace.id: self = .purgeableSpace
+        case Self.systemPurgeable.id: self = .systemPurgeable
+        case Self.hiddenSpace.id: self = .hiddenSpace
+        case Self.unreadableSpace.id: self = .unreadableSpace
         case Self.duplicateFiles.id: self = .duplicateFiles
         case Self.freeSpace.id: self = .freeSpace
-        default: self = id.hasPrefix("/") ? .file(id) : .invalid(id)
+        default:
+            if id.hasPrefix(Self.volumePrefix) {
+                self = .otherVolume(String(id.dropFirst(Self.volumePrefix.count)))
+            } else {
+                self = id.hasPrefix("/") ? .file(id) : .invalid(id)
+            }
         }
     }
+
+    private static let volumePrefix = "opendisk:volume:"
 
     var id: String {
         switch self {
         case .file(let path), .invalid(let path): path
         case .purgeableSpace: "opendisk:purgeable"
+        case .systemPurgeable: "opendisk:system-purgeable"
+        case .hiddenSpace: "opendisk:hidden"
+        case .otherVolume(let path): Self.volumePrefix + path
+        case .unreadableSpace: "opendisk:unreadable"
         case .duplicateFiles: "opendisk:duplicates"
         case .freeSpace: "opendisk:free"
         }
@@ -36,12 +54,19 @@ enum StorageLocation: Hashable, Codable, Sendable {
 
     var displayName: String {
         switch self {
-        case .file(let path): (path as NSString).lastPathComponent
+        case .file(let path), .otherVolume(let path): (path as NSString).lastPathComponent
         case .purgeableSpace: String(localized: "Purgeable Space")
+        case .systemPurgeable: String(localized: "Snapshots and System Files")
+        case .hiddenSpace: String(localized: "Hidden Space")
+        case .unreadableSpace: String(localized: "Unreadable and System Data")
         case .duplicateFiles: String(localized: "Duplicates")
         case .freeSpace: String(localized: "Free Space")
         case .invalid: ""
         }
+    }
+
+    var explanation: String? {
+        self == .systemPurgeable ? String(localized: "macOS frees this when it needs space.") : nil
     }
 }
 

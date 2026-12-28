@@ -72,7 +72,7 @@ struct AnalysisInspector: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .overlay(alignment: .bottom) {
-            CollectorBar(collector: collector, availableHeight: height, isTargeted: isCollectorTargeted, onDeleted: onDeleted)
+            CollectorBar(collector: collector, availableHeight: height, isTargeted: isCollectorTargeted, trashBin: .forScan(of: rootPath), onDeleted: onDeleted)
         }
         .coordinateSpace(.collectorDrop)
         .overlay {
