@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 enum ChartPalette {
@@ -8,6 +7,7 @@ enum ChartPalette {
         var blue: Double
 
         var color: Color { Color(red: red, green: green, blue: blue) }
+        var cgColor: CGColor { CGColor(red: red, green: green, blue: blue, alpha: 1) }
 
         var relativeLuminance: Double {
             func linear(_ c: Double) -> Double {
@@ -16,65 +16,45 @@ enum ChartPalette {
             return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
         }
 
-        var prefersDarkLabel: Bool {
-            let l = relativeLuminance
-            return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05)
+        func rotatingHue(by turns: Double) -> RGB {
+            guard turns != 0 else { return self }
+            let angle = turns * 2 * .pi
+            let (c, s) = (cos(angle), sin(angle))
+            let (a, b) = ((1 - c) / 3, s / 3.0.squareRoot())
+            func clamp(_ value: Double) -> Double { min(max(value, 0), 1) }
+            return RGB(
+                red: clamp(red * (c + a) + green * (a - b) + blue * (a + b)),
+                green: clamp(red * (a + b) + green * (c + a) + blue * (a - b)),
+                blue: clamp(red * (a - b) + green * (a + b) + blue * (c + a))
+            )
         }
     }
 
-    static let hues: [RGB] = [
-        RGB(red: 0xE0 / 255.0, green: 0x1B / 255.0, blue: 0x24 / 255.0),
-        RGB(red: 0xFF / 255.0, green: 0x78 / 255.0, blue: 0x00 / 255.0),
-        RGB(red: 0xF6 / 255.0, green: 0xD3 / 255.0, blue: 0x2D / 255.0),
-        RGB(red: 0x33 / 255.0, green: 0xD1 / 255.0, blue: 0x7A / 255.0),
-        RGB(red: 0x35 / 255.0, green: 0x84 / 255.0, blue: 0xE4 / 255.0),
-        RGB(red: 0x91 / 255.0, green: 0x41 / 255.0, blue: 0xAC / 255.0),
+    private static let branches: [UInt32] = [
+        0x4385EB, 0x20B79D, 0xA47AE8, 0xFDA551, 0xEE698E, 0x8AC54C, 0x38B5D8, 0xF0C341
     ]
 
-    static let level = RGB(red: 0xD3 / 255.0, green: 0xD6 / 255.0, blue: 0xD1 / 255.0)
-    static let levelHighlighted = RGB(red: 0xE0 / 255.0, green: 0xE2 / 255.0, blue: 0xDD / 255.0)
-    static let freeSpace = RGB(red: 0x5A / 255.0, green: 0x5E / 255.0, blue: 0x62 / 255.0)
-    static let freeSpaceHighlighted = RGB(red: 0x7A / 255.0, green: 0x7E / 255.0, blue: 0x82 / 255.0)
-
-    static func centerColor(highlighted: Bool) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let rgb = highlighted ? levelHighlighted : level
-            return dark
-                ? NSColor(white: highlighted ? 0.34 : 0.27, alpha: 1)
-                : NSColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
-        })
+    static func branch(_ index: Int, hueShift: Double = 0, mix: Double, dark: Bool) -> RGB {
+        shade(branches[index % branches.count], hueShift: hueShift, mix: mix, dark: dark)
     }
 
-    private static let bandWidth = 100.0 / 3.0
-
-    static func fill(position: Double, depth: Int, highlighted: Bool) -> RGB {
-        guard depth > 0 else { return highlighted ? levelHighlighted : level }
-
-        let clamped = position.isFinite ? min(max(position, 0), 199.999) : 0
-        let band = Int(clamped / bandWidth)
-        let t = (clamped - Double(band) * bandWidth) / bandWidth
-        let from = hues[band % hues.count]
-        let to = hues[(band + 1) % hues.count]
-        var rgb = RGB(
-            red: from.red + (to.red - from.red) * t,
-            green: from.green + (to.green - from.green) * t,
-            blue: from.blue + (to.blue - from.blue) * t
-        )
-
-        let intensity = 1.0 - (Double(depth - 1) * 0.3) / 5.0
-        rgb.red *= intensity
-        rgb.green *= intensity
-        rgb.blue *= intensity
-
-        if highlighted {
-            let peak = max(rgb.red, max(rgb.green, rgb.blue))
-            if peak > 0 {
-                rgb.red /= peak
-                rgb.green /= peak
-                rgb.blue /= peak
-            }
+    static func shade(_ rgb: UInt32, hueShift: Double = 0, mix: Double, dark: Bool) -> RGB {
+        func component(_ shift: Int) -> Double { Double((rgb >> shift) & 0xFF) / 255 }
+        func shaded(_ value: Double) -> Double {
+            dark ? value * (1 - mix) * 0.78 + 0.025 : value * (1 - mix) + mix
         }
-        return rgb
+        let base = RGB(red: component(16), green: component(8), blue: component(0)).rotatingHue(by: hueShift)
+        let fill = RGB(red: shaded(base.red), green: shaded(base.green), blue: shaded(base.blue))
+        let scale = dark ? min(1, sqrt(0.15 / fill.relativeLuminance)) : 1
+        return RGB(red: fill.red * scale, green: fill.green * scale, blue: fill.blue * scale)
+    }
+
+    static func freeSpace(dark: Bool) -> RGB {
+        let level = dark ? 0.19 : 0.91
+        return RGB(red: level, green: level, blue: level)
+    }
+
+    static func ring(branch index: Int, hueShift: Double = 0, depth: Int, dark: Bool) -> RGB {
+        branch(index, hueShift: hueShift, mix: 0.12 + Double(depth - 1) * 0.12, dark: dark)
     }
 }

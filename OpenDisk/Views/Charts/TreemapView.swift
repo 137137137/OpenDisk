@@ -248,7 +248,6 @@ private struct TreemapSurface: View {
     @Environment(Collector.self) private var collector
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pointer: CGPoint?
 
     var body: some View {
@@ -265,19 +264,7 @@ private struct TreemapSurface: View {
                 .equatable()
                 .id(revision)
                 .transition(.opacity)
-            if let hovered {
-                Path(TreemapDrawing.path(for: hovered))
-                    .fill(.white.opacity(scheme == .dark ? 0.04 : 0.12))
-                    .stroke(.primary.opacity(highContrast ? 1 : 0.75), lineWidth: 2)
-                    .id(hovered.id)
-                    .transition(.opacity)
-                    .allowsHitTesting(false)
-            }
-            if let linked {
-                Path(TreemapDrawing.path(for: linked))
-                    .stroke(.primary.opacity(highContrast ? 1 : 0.75), lineWidth: 2)
-                    .allowsHitTesting(false)
-            }
+            ChartHighlight(hovered: hovered.map(highlightTarget), linked: linked.map(highlightTarget))
             if let hovered, let pointer, !TreemapDrawing.showsFullLabel(hovered) {
                 Canvas { context, size in
                     ChartTipRenderer.draw(
@@ -289,7 +276,6 @@ private struct TreemapSurface: View {
                 .allowsHitTesting(false)
             }
         }
-        .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.1), value: hovered?.id)
         .contentShape(Rectangle())
         .onContinuousHover { phase in
             switch phase {
@@ -335,6 +321,10 @@ private struct TreemapSurface: View {
                     }
             }
         }
+    }
+
+    private func highlightTarget(_ tile: TreemapLayout.Tile) -> ChartHighlight<TreemapLayout.Tile.ID>.Target {
+        .init(id: tile.id, path: Path(TreemapDrawing.path(for: tile)))
     }
 
     private func clearHover() {

@@ -40,7 +40,9 @@ struct AnalysisInspector: View {
                     case .rings:
                         RingsChartView(
                             root: chartRoot,
+                            volumeName: chartRoot.path == rootPath ? rootName : nil,
                             freeBytes: chartFreeBytes,
+                            canGoUp: chartRoot.path != rootPath,
                             onSelectDirectory: navigate,
                             onSelectCenter: goBack
                         )

@@ -2,17 +2,20 @@ import SwiftUI
 
 struct RingsChartView: View {
     let root: ChartItem
+    var volumeName: String? = nil
     var freeBytes: Int64? = nil
+    var canGoUp = true
     let onSelectDirectory: (String) -> Void
     let onSelectCenter: () -> Void
 
     @Environment(CollectorDrag.self) private var drag
     @Environment(Collector.self) private var collector
+    @Environment(ChartHover.self) private var hover: ChartHover?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     @State private var layout: RingsChartLayout.Layout?
     @State private var hoveredPath: String?
-    @State private var hoverLocation: CGPoint = .zero
     @State private var layoutSide: CGFloat = 0
     @State private var resizeTask: Task<Void, Never>?
 
@@ -23,11 +26,16 @@ struct RingsChartView: View {
             let scale = renderSide > 0 ? side / renderSide : 1
             ZStack {
                 if let layout {
-                    StaticChartLayer(layout: layout, highContrast: contrast == .increased)
+                    RingsStaticLayer(layout: layout, style: drawingStyle)
                         .equatable()
-                    Canvas { context, size in
-                        drawHoverOverlay(layout: layout, in: &context, bounds: size)
-                    }
+                    RingsCenterLabel(
+                        content: centerContent(for: layout), radius: layout.centerRadius,
+                        canGoUp: canGoUp, highlighted: hoveredPath == root.path
+                    )
+                    ChartHighlight(
+                        hovered: hoveredSegment(in: layout).map { highlightTarget($0, in: layout) },
+                        linked: linkedSegment(in: layout).map { highlightTarget($0, in: layout) }
+                    )
                 }
             }
             .frame(width: renderSide, height: renderSide)
@@ -38,12 +46,12 @@ struct RingsChartView: View {
                 switch phase {
                 case .active(let location):
                     let point = CGPoint(x: location.x / scale, y: location.y / scale)
-                    hoverLocation = point
-                    hoveredPath = layout?.segment(at: point)?.path
+                    updateHover(layout?.segment(at: point))
                 case .ended:
-                    hoveredPath = nil
+                    updateHover(nil)
                 }
             }
+            .onDisappear { updateHover(nil) }
             .simultaneousGesture(
                 SpatialTapGesture().onEnded { value in
                     let point = CGPoint(x: value.location.x / scale, y: value.location.y / scale)
@@ -51,7 +59,7 @@ struct RingsChartView: View {
                     if segment.depth == 0 {
                         onSelectCenter()
                     } else if segment.kind == .directory {
-                        onSelectDirectory(segment.path)
+                        onSelectDirectory(segment.destination ?? segment.path)
                     }
                 }
             )
@@ -94,13 +102,49 @@ struct RingsChartView: View {
         guard side > 0 else { return }
         layoutSide = side
         layout = RingsChartLayout.layout(
-            root: root, in: CGSize(width: side, height: side), freeBytes: freeBytes
+            root: root, in: CGSize(width: side, height: side), freeBytes: freeBytes, previous: layout
         )
+    }
+
+    private var drawingStyle: RingsDrawing.Style {
+        .init(dark: scheme == .dark, highContrast: contrast == .increased)
+    }
+
+    private var title: String { volumeName ?? root.name }
+
+    private func updateHover(_ segment: RingsChartLayout.Segment?) {
+        if hoveredPath != segment?.path { hoveredPath = segment?.path }
+        let top = segment.flatMap { $0.depth > 0 ? layout?.topLevel(of: $0) : nil }
+        let path = top?.kind == .synthetic ? nil : top?.path
+        if hover?.chartPath != path { hover?.chartPath = path }
+    }
+
+    private func highlightTarget(
+        _ segment: RingsChartLayout.Segment, in layout: RingsChartLayout.Layout
+    ) -> ChartHighlight<String>.Target {
+        .init(id: segment.path, path: RingsDrawing.path(for: segment, center: layout.center))
+    }
+
+    private func hoveredSegment(in layout: RingsChartLayout.Layout) -> RingsChartLayout.Segment? {
+        guard let hoveredPath else { return nil }
+        return layout.segments.first { $0.path == hoveredPath && $0.depth > 0 }
+    }
+
+    private func linkedSegment(in layout: RingsChartLayout.Layout) -> RingsChartLayout.Segment? {
+        guard hoveredPath == nil, let listPath = hover?.listPath else { return nil }
+        return layout.segments.first { $0.path == listPath && $0.depth == 1 }
+    }
+
+    private func centerContent(for layout: RingsChartLayout.Layout) -> RingsCenterLabel.Content {
+        guard let segment = hoveredSegment(in: layout) ?? linkedSegment(in: layout) else {
+            return .init(name: title, size: root.size, freeBytes: layout.freeBytes)
+        }
+        return .init(name: segment.name, size: segment.size, fraction: segment.fractionOfRoot)
     }
 
     private var chartAccessibilityLabel: String {
         let items = String(localized: "\(root.children.count) items")
-        return String(localized: "Disk usage chart for \(root.name), \(items), total size \(ByteFormatter.formatFileSize(root.size))")
+        return String(localized: "Disk usage chart for \(title), \(items), total size \(ByteFormatter.formatFileSize(root.size))")
     }
 
     private var accessibilitySegmentList: some View {
@@ -117,7 +161,7 @@ struct RingsChartView: View {
                     .accessibilityAddTraits(segment.kind == .directory ? .isButton : [])
                     .accessibilityAction {
                         guard segment.kind == .directory else { return }
-                        onSelectDirectory(segment.path)
+                        onSelectDirectory(segment.destination ?? segment.path)
                     }
             }
         }
@@ -153,218 +197,5 @@ struct RingsChartView: View {
             }
         }
         return nil
-    }
-
-    private func drawHoverOverlay(
-        layout: RingsChartLayout.Layout,
-        in context: inout GraphicsContext,
-        bounds: CGSize
-    ) {
-        guard let hoveredPath,
-              let segment = layout.segments.first(where: { $0.path == hoveredPath }) else {
-            return
-        }
-        ChartDrawing.draw(
-            segment, layout: layout, highlighted: true,
-            highContrast: contrast == .increased, in: &context
-        )
-        ChartTipRenderer.draw(
-            name: segment.name, size: segment.size,
-            fractionOfRoot: segment.fractionOfRoot,
-            near: hoverLocation, highContrast: contrast == .increased,
-            in: &context, bounds: bounds
-        )
-    }
-}
-
-private struct StaticChartLayer: View, Equatable {
-    let layout: RingsChartLayout.Layout
-    let highContrast: Bool
-
-    var body: some View {
-        Canvas { context, _ in
-            for segment in layout.segments {
-                ChartDrawing.draw(
-                    segment, layout: layout, highlighted: false,
-                    highContrast: highContrast, in: &context
-                )
-            }
-        }
-    }
-}
-
-private enum ChartDrawing {
-    static func draw(
-        _ segment: RingsChartLayout.Segment,
-        layout: RingsChartLayout.Layout,
-        highlighted: Bool,
-        highContrast: Bool,
-        in context: inout GraphicsContext
-    ) {
-        let border = GraphicsContext.Shading.color(.black.opacity(highContrast ? 0.7 : 0.35))
-        let borderWidth = RingsChartLayout.borderWidth * (highContrast ? 1.5 : 1)
-        let isFreeSpace = segment.location == .freeSpace
-        let rgb = isFreeSpace
-            ? (highlighted ? ChartPalette.freeSpaceHighlighted : ChartPalette.freeSpace)
-            : ChartPalette.fill(
-                position: segment.colorPosition,
-                depth: segment.depth,
-                highlighted: highlighted
-            )
-        let fill = segment.depth == 0
-            ? ChartPalette.centerColor(highlighted: highlighted)
-            : rgb.color
-
-        if segment.depth == 0 {
-            let disk = Path(ellipseIn: CGRect(
-                x: layout.center.x - segment.outerRadius,
-                y: layout.center.y - segment.outerRadius,
-                width: segment.outerRadius * 2,
-                height: segment.outerRadius * 2
-            ))
-            context.fill(disk, with: .color(fill))
-            context.stroke(disk, with: border, lineWidth: borderWidth)
-            drawCenterLabel(for: segment, layout: layout, in: &context)
-            return
-        }
-
-        let sector = sectorPath(for: segment, center: layout.center)
-        context.fill(sector, with: .color(fill))
-        context.stroke(sector, with: border, lineWidth: borderWidth)
-        let labelColor: Color = rgb.prefersDarkLabel ? .black : .white
-        drawSectorLabel(for: segment, layout: layout, color: labelColor, in: &context)
-
-        if segment.hasHiddenChildren {
-            var edge = Path()
-            edge.addArc(
-                center: layout.center,
-                radius: segment.outerRadius + RingsChartLayout.continuedEdgeGap,
-                startAngle: .radians(segment.startAngle),
-                endAngle: .radians(segment.startAngle + segment.sweep),
-                clockwise: false
-            )
-            context.stroke(
-                edge, with: .color(fill),
-                lineWidth: RingsChartLayout.continuedEdgeWidth
-            )
-        }
-    }
-
-    private static func sectorPath(
-        for segment: RingsChartLayout.Segment, center: CGPoint
-    ) -> Path {
-        var path = Path()
-        let a0 = segment.startAngle
-        let a1 = segment.startAngle + segment.sweep
-        path.move(to: CGPoint(
-            x: center.x + cos(a0) * segment.innerRadius,
-            y: center.y + sin(a0) * segment.innerRadius
-        ))
-        path.addArc(
-            center: center, radius: segment.outerRadius,
-            startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false
-        )
-        path.addLine(to: CGPoint(
-            x: center.x + cos(a1) * segment.innerRadius,
-            y: center.y + sin(a1) * segment.innerRadius
-        ))
-        path.addArc(
-            center: center, radius: segment.innerRadius,
-            startAngle: .radians(a1), endAngle: .radians(a0), clockwise: true
-        )
-        path.closeSubpath()
-        return path
-    }
-
-    private static func drawSectorLabel(
-        for segment: RingsChartLayout.Segment,
-        layout: RingsChartLayout.Layout,
-        color: Color,
-        in context: inout GraphicsContext
-    ) {
-        let midRadius = (segment.innerRadius + segment.outerRadius) / 2
-        let thickness = segment.outerRadius - segment.innerRadius
-        let arcLength = CGFloat(segment.sweep) * midRadius
-        guard thickness >= 12, arcLength >= 30 else { return }
-
-        let unbounded = CGSize(width: CGFloat.greatestFiniteMagnitude, height: 40)
-        var glyphs: [GraphicsContext.ResolvedText] = []
-        glyphs.reserveCapacity(segment.name.count)
-        for character in segment.name {
-            glyphs.append(context.resolve(
-                Text(String(character))
-                    .font(.caption2)
-                    .foregroundColor(color)
-            ))
-        }
-
-        let glyphWidths: [CGFloat] = glyphs.map { $0.measure(in: unbounded).width }
-        let totalWidth: CGFloat = glyphWidths.reduce(0, +)
-        let lineHeight: CGFloat = glyphs.first?.measure(in: unbounded).height ?? 12
-        guard totalWidth <= arcLength * 0.85, lineHeight <= thickness * 0.85 else { return }
-
-        let bisector = segment.startAngle + segment.sweep / 2
-        let readsReversed = sin(bisector) > 0
-        let totalAngle = Double(totalWidth / midRadius)
-        var cursor = readsReversed ? bisector + totalAngle / 2 : bisector - totalAngle / 2
-
-        for (index, glyph) in glyphs.enumerated() {
-            let glyphAngle = Double(glyphWidths[index] / midRadius)
-            let angle = readsReversed ? cursor - glyphAngle / 2 : cursor + glyphAngle / 2
-            var glyphContext = context
-            glyphContext.translateBy(
-                x: layout.center.x + cos(angle) * midRadius,
-                y: layout.center.y + sin(angle) * midRadius
-            )
-            glyphContext.rotate(by: .radians(readsReversed ? angle - .pi / 2 : angle + .pi / 2))
-            glyphContext.draw(glyph, at: .zero)
-            cursor += readsReversed ? -glyphAngle : glyphAngle
-        }
-    }
-
-    private static func drawCenterLabel(
-        for segment: RingsChartLayout.Segment,
-        layout: RingsChartLayout.Layout,
-        in context: inout GraphicsContext
-    ) {
-        var lines: [GraphicsContext.ResolvedText] = [
-            context.resolve(
-                Text(segment.name).font(.caption).fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-            ),
-            context.resolve(
-                Text(ByteFormatter.formatFileSize(segment.size)).font(.caption2)
-                    .foregroundStyle(.secondary)
-            ),
-        ]
-        if let free = layout.freeBytes {
-            lines.append(context.resolve(
-                Text("\(ByteFormatter.formatFileSize(free)) free").font(.caption2)
-                    .foregroundStyle(.secondary)
-            ))
-        }
-
-        let maxWidth = segment.outerRadius * 1.5
-        let maxHeight = segment.outerRadius * 1.6
-        let unbounded = CGSize(width: CGFloat.greatestFiniteMagnitude, height: 40)
-        var sizes = lines.map { $0.measure(in: unbounded) }
-        if sizes[0].width > maxWidth {
-            lines.removeFirst()
-            sizes.removeFirst()
-        }
-        while lines.count > 1, sizes.last!.width > maxWidth
-            || sizes.reduce(0, { $0 + $1.height }) + CGFloat(sizes.count - 1) * 2 > maxHeight
-        {
-            lines.removeLast()
-            sizes.removeLast()
-        }
-        guard sizes[0].width <= maxWidth else { return }
-
-        let totalHeight = sizes.reduce(0) { $0 + $1.height } + CGFloat(sizes.count - 1) * 2
-        var y = layout.center.y - totalHeight / 2
-        for (line, size) in zip(lines, sizes) {
-            context.draw(line, at: CGPoint(x: layout.center.x, y: y + size.height / 2))
-            y += size.height + 2
-        }
     }
 }

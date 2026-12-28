@@ -70,7 +70,7 @@ struct ChartModelTests {
         if let free {
             #expect(free.depth == 1)
             #expect(free.kind == .synthetic)
-            #expect(abs(free.startAngle - .pi) < 0.001)
+            #expect(abs(free.startAngle - .pi / 2) < 0.001)
             #expect(abs(free.sweep - .pi) < 0.001)
             #expect(abs(free.fractionOfRoot - 0.5) < 0.001)
         }
@@ -96,7 +96,7 @@ struct ChartModelTests {
         #expect(big != nil)
         if let big {
             #expect(abs(big.sweep - 0.6 * 2 * .pi) < 0.001)
-            #expect(big.innerRadius == layout.ringThickness)
+            #expect(big.innerRadius == layout.centerRadius)
             let a = layout.segments.first { $0.name == "a.bin" }
             #expect(a != nil)
             if let a {
@@ -118,16 +118,54 @@ struct ChartModelTests {
         }
     }
 
-    @Test("palette: depth dims, highlight restores full brightness")
-    func paletteBehavior() {
-        let base = ChartPalette.fill(position: 50, depth: 1, highlighted: false)
-        let deep = ChartPalette.fill(position: 50, depth: 5, highlighted: false)
-        #expect(deep.red < base.red || deep.green < base.green || deep.blue < base.blue)
+    @Test("rings layout: folders share their top-level color and keep it when sizes change")
+    func ringsBranches() throws {
+        var tree = makeTree()
+        func build() throws -> ChartItem {
+            try ChartItem.build(from: tree, at: FileTree.rootID, name: "/Volumes/T", path: "/Volumes/T")
+        }
+        let size = CGSize(width: 400, height: 400)
+        let first = RingsChartLayout.layout(root: try build(), in: size)
+        func branch(_ name: String, in layout: RingsChartLayout.Layout) -> Int? {
+            layout.segments.first { $0.name == name }?.branch
+        }
+        #expect(branch("a.bin", in: first) == branch("big", in: first))
+        #expect(branch("small", in: first) != branch("big", in: first))
 
-        let highlighted = ChartPalette.fill(position: 50, depth: 5, highlighted: true)
-        #expect(max(highlighted.red, max(highlighted.green, highlighted.blue)) > 0.999)
+        let small = try #require(tree.child(of: FileTree.rootID, named: "small"))
+        tree.addNode(name: "d.bin", parent: small, size: 900, isDirectory: false)
+        tree.rollUpDirectorySizes()
+        let second = RingsChartLayout.layout(root: try build(), in: size, previous: first)
+        #expect(second.segments.first { $0.depth == 1 }?.name == "small")
+        #expect(branch("small", in: second) == branch("small", in: first))
+        #expect(branch("big", in: second) == branch("big", in: first))
+    }
 
-        let root = ChartPalette.fill(position: 0, depth: 0, highlighted: false)
-        #expect(root == ChartPalette.level)
+    @Test("rings layout: a folder holding one large folder shares its ring and opens the inner one")
+    func ringsMergeSingleChildren() throws {
+        var tree = FileTree(rootName: "/r")
+        let users = tree.addNode(name: "Users", parent: FileTree.rootID, size: 0, isDirectory: true)
+        let home = tree.addNode(name: "me", parent: users, size: 0, isDirectory: true)
+        tree.addNode(name: "a.bin", parent: home, size: 600, isDirectory: false)
+        tree.addNode(name: "b.bin", parent: home, size: 390, isDirectory: false)
+        tree.addNode(name: "shared.bin", parent: users, size: 10, isDirectory: false)
+        tree.rollUpDirectorySizes()
+        let root = try ChartItem.build(from: tree, at: FileTree.rootID, name: "/r", path: "/r")
+        let layout = RingsChartLayout.layout(root: root, in: CGSize(width: 400, height: 400))
+
+        let merged = try #require(layout.segments.first { $0.depth == 1 })
+        #expect(merged.name == "Users / me")
+        #expect(merged.path == "/r/Users")
+        #expect(merged.destination == "/r/Users/me")
+        let file = try #require(layout.segments.first { $0.name == "a.bin" })
+        #expect(file.depth == 2)
+        #expect(abs(file.sweep - 0.6 * 2 * .pi) < 0.001)
+    }
+
+    @Test("palette: deeper rings recede", arguments: [true, false])
+    func paletteBehavior(dark: Bool) {
+        let base = ChartPalette.ring(branch: 0, depth: 1, dark: dark)
+        let deep = ChartPalette.ring(branch: 0, depth: 5, dark: dark)
+        #expect(dark ? deep.relativeLuminance < base.relativeLuminance : deep.relativeLuminance > base.relativeLuminance)
     }
 }
