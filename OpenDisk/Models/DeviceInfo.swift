@@ -17,7 +17,7 @@ struct DeviceInfo: Identifiable, Hashable, Sendable {
     }
 
     var formattedUsedStorage: String {
-        ByteFormatter.formatDecimalNoFraction(usedBytes)
+        ByteFormatter.formatDecimalCapacity(usedBytes)
     }
 
     func notResponding() -> DeviceInfo {

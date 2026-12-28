@@ -12,15 +12,24 @@ struct FormattersTests {
         #expect(ByteFormatter.formatFileSize(1_024 * 1_024 * 1_024).hasSuffix("GB"))
     }
 
-    @Test("device capacities drop fractions")
-    func decimalNoFraction() {
-        #expect(!ByteFormatter.formatDecimalNoFraction(500_000_000_000).contains("."))
-        #expect(!ByteFormatter.formatDecimalNoFraction(1_500_000_000_000).contains("."))
+    @Test("gigabyte capacities round to whole numbers and terabytes keep one decimal")
+    func decimalCapacities() {
+        let separator = Locale.current.decimalSeparator ?? "."
+        #expect(ByteFormatter.formatDecimalCapacity(500_000_000_000).hasPrefix("500"))
+        #expect(!ByteFormatter.formatDecimalCapacity(175_400_000_000).contains(separator))
+        #expect(ByteFormatter.formatDecimalCapacity(175_600_000_000).hasPrefix("176"))
+        #expect(ByteFormatter.formatDecimalCapacity(1_500_000_000_000).hasPrefix("1\(separator)5"))
+        #expect(ByteFormatter.formatDecimalCapacity(1_900_000_000_000).hasPrefix("1\(separator)9"))
+        #expect(ByteFormatter.formatDecimalCapacity(2_800_000_000_000).hasPrefix("2\(separator)8"))
+        #expect(ByteFormatter.formatDecimalCapacity(2_000_000_000_000).hasPrefix("2"))
+        #expect(!ByteFormatter.formatDecimalCapacity(2_000_000_000_000).contains(separator))
+        #expect(ByteFormatter.formatDecimalCapacity(999_700_000_000).hasPrefix("1"))
+        #expect(!ByteFormatter.formatDecimalCapacity(999_700_000_000).hasPrefix("1\(separator)000"))
     }
 
     @Test("capacities stay whole from 1 GB up and fall back to smaller units below")
     func capacities() {
-        #expect(ByteFormatter.formatCapacity(175_400_000_000) == ByteFormatter.formatDecimalNoFraction(175_400_000_000))
+        #expect(ByteFormatter.formatCapacity(175_400_000_000) == ByteFormatter.formatDecimalCapacity(175_400_000_000))
         #expect(ByteFormatter.formatCapacity(400_000_000).hasSuffix("MB"))
         #expect(!ByteFormatter.formatCapacity(0).hasPrefix("Zero"))
     }
@@ -30,7 +39,11 @@ struct FormattersTests {
         (UInt16(0o644), "rw-r--r--"),
         (UInt16(0o000), "---------"),
         (UInt16(0o777), "rwxrwxrwx"),
-        (UInt16(0o4750), "rwxr-x---"),
+        (UInt16(0o4750), "rwsr-x---"),
+        (UInt16(0o4650), "rwSr-x---"),
+        (UInt16(0o2755), "rwxr-sr-x"),
+        (UInt16(0o1777), "rwxrwxrwt"),
+        (UInt16(0o1776), "rwxrwxrwT"),
     ])
     func permissions(mode: UInt16, expected: String) {
         #expect(PermissionsFormatter.symbolic(mode) == expected)

@@ -8,31 +8,24 @@ enum ByteFormatter {
         return formatter
     }())
 
-    private static let decimalNoFractionFormatter = Mutex<ByteCountFormatter>({
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .decimal
-        formatter.allowsNonnumericFormatting = false
-        formatter.zeroPadsFractionDigits = false
-        formatter.allowedUnits = [.useGB, .useTB]
-        return formatter
-    }())
-
     static func formatFileSize(_ bytes: Int64) -> String {
         fileFormatter.withLock { $0.string(fromByteCount: bytes) }
     }
 
     static func formatCapacity(_ bytes: Int64) -> String {
         bytes >= 1_000_000_000 || bytes <= 0
-            ? formatDecimalNoFraction(max(bytes, 0))
+            ? formatDecimalCapacity(bytes)
             : formatFileSize(bytes)
     }
 
-    static func formatDecimalNoFraction(_ bytes: Int64) -> String {
-        let formatted = decimalNoFractionFormatter.withLock { $0.string(fromByteCount: bytes) }
-        if let range = formatted.range(of: "[.,]\\d+", options: .regularExpression) {
-            return String(formatted[..<range.lowerBound] + formatted[range.upperBound...])
+    static func formatDecimalCapacity(_ bytes: Int64) -> String {
+        let gigabytes = (Double(max(bytes, 0)) / 1_000_000_000).rounded()
+        guard gigabytes >= 1_000 else {
+            return Measurement(value: gigabytes, unit: UnitInformationStorage.gigabytes)
+                .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
         }
-        return formatted
+        return Measurement(value: Double(bytes) / 1_000_000_000_000, unit: UnitInformationStorage.terabytes)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1))))
     }
 }
 
@@ -48,12 +41,21 @@ enum FileDateFormatter {
 
 enum PermissionsFormatter {
     private static let symbols: [Character] = ["r", "w", "x"]
+    private static let specials: [(position: Int, mask: UInt16, executable: Character, plain: Character)] = [
+        (2, 0o4000, "s", "S"),
+        (5, 0o2000, "s", "S"),
+        (8, 0o1000, "t", "T"),
+    ]
 
     static func symbolic(_ mode: UInt16) -> String {
-        String((0..<9).map { position in
+        var characters: [Character] = (0..<9).map { position in
             let mask = UInt16(1) << UInt16(8 - position)
             return mode & mask != 0 ? symbols[position % 3] : "-"
-        })
+        }
+        for special in specials where mode & special.mask != 0 {
+            characters[special.position] = characters[special.position] == "x" ? special.executable : special.plain
+        }
+        return String(characters)
     }
 }
 
