@@ -12,11 +12,11 @@
 [![platform](https://img.shields.io/badge/macOS-14%2B-blue.svg?style=flat)](#install)
 [![GitHub downloads](https://img.shields.io/github/downloads/137137137/OpenDisk/total?label=github%20downloads)](https://github.com/137137137/OpenDisk/releases)
 
-<a href="https://opendisk.app"><img src="docs/link-download.svg" alt="Download" height="84"></a>
+<a href="https://opendisk.app/downloads/OpenDisk.zip"><img src="docs/download-badge.svg" alt="Direct download: OpenDisk.zip" height="48"></a>
 &nbsp;
-<a href="https://apps.apple.com/app/opendisk/id6793260558"><img src="docs/link-app-store.svg" alt="Mac App Store" height="84"></a>
+<a href="https://apps.apple.com/app/opendisk/id6793260558"><img src="docs/mac-app-store-badge.svg" alt="Download on the Mac App Store" height="48"></a>
 &nbsp;
-<a href="https://formulae.brew.sh/cask/opendisk"><img src="docs/link-homebrew.svg" alt="Homebrew" height="84"></a>
+<a href="https://formulae.brew.sh/cask/opendisk"><img src="docs/homebrew-badge.svg" alt="Install with Homebrew" height="48"></a>
 
 <br/><br/>
 
@@ -27,14 +27,6 @@
 OpenDisk scans your drive and shows you where the space went, so you can find the big stuff and delete it. It's a free alternative to DaisyDisk, and it scans about twice as fast.
 
 ## Install
-
-<p align="center">
-  <a href="https://opendisk.app/downloads/OpenDisk.zip"><img src="docs/download-badge.svg" alt="Direct download: OpenDisk.zip" height="48"></a>
-  &nbsp;&nbsp;
-  <a href="https://formulae.brew.sh/cask/opendisk"><img src="docs/homebrew-badge.svg" alt="Install with Homebrew" height="48"></a>
-  &nbsp;&nbsp;
-  <a href="https://apps.apple.com/app/opendisk/id6793260558"><img src="docs/mac-app-store-badge.svg" alt="Download on the Mac App Store" height="48"></a>
-</p>
 
 ```sh
 brew install --cask opendisk
