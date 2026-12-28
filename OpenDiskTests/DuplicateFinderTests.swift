@@ -45,6 +45,24 @@ private func allocatedSize(_ path: String) -> Int64 {
 
 @Suite("Duplicate finder")
 struct DuplicateFinderTests {
+    @Test("estimates reclaimable space from size and content samples")
+    func estimatesReclaimableBytes() async throws {
+        try await withScratchFolder { folder in
+            let content = randomBytes(1_000_000)
+            var differsBetweenSamples = content
+            differsBetweenSamples[30_000] ^= 0xFF
+            let a = try write(content, to: folder, "a.bin")
+            let b = try write(content, to: folder, "b.bin")
+            let other = try write(randomBytes(1_000_000), to: folder, "other.bin")
+            let exact = try await DuplicateFinder.estimateReclaimableBytes(among: candidates([a, b, other]))
+            #expect(exact == allocatedSize(b))
+
+            let c = try write(differsBetweenSamples, to: folder, "c.bin")
+            let high = try await DuplicateFinder.estimateReclaimableBytes(among: candidates([a, b, c, other]))
+            #expect(high == allocatedSize(b) + allocatedSize(c))
+        }
+    }
+
     @Test("groups byte-identical files and leaves unique ones out")
     func groupsIdenticalFiles() async throws {
         try await withScratchFolder { folder in
@@ -523,12 +541,23 @@ struct DiskAnalyzerDuplicateTests {
             await analyzer.scanDirectory(folder.path)
             #expect(analyzer.canFindDuplicates)
 
+            @MainActor func row() -> FolderItem? { analyzer.rootItems.first { $0.location == .duplicateFiles } }
+            await waitUntil { row()?.sizeIsKnown == true }
+            #expect(row()?.size == allocatedSize(b))
+            #expect(row()?.sizeIsEstimate == true)
+            #expect(row()?.formattedSize.hasPrefix("~") == true)
+            #expect(row().map(FileKind.description) == "Duplicates")
+            let sizes = analyzer.rootItems.map(\.size)
+            #expect(sizes == sizes.sorted(by: >))
+
             analyzer.findDuplicates(in: folder.path)
             #expect(analyzer.duplicates.isRunning)
             #expect(analyzer.duplicates.path == folder.path)
             await waitUntil { !analyzer.duplicates.isRunning }
 
             #expect(analyzer.duplicates.groups.map { $0.files.map(\.path) } == [[b, a]])
+            #expect(row()?.size == allocatedSize(b))
+            #expect(row()?.sizeIsEstimate == false)
 
             analyzer.findDuplicates(in: folder.appendingPathComponent("Movies").path)
             await waitUntil { !analyzer.duplicates.isRunning }

@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 
 struct DirectoryListing: Sendable {
-    let items: [FolderItem]
+    var items: [FolderItem]
     let caches: [CollectedFile]
     let total: Int64
 
@@ -37,14 +37,21 @@ struct DirectoryListing: Sendable {
             items.insert(row, at: items.firstIndex { $0.size <= bytes } ?? items.endIndex)
         }
         if node == FileTree.rootID, !partial, !items.isEmpty {
-            let row = FolderItem(
-                name: StorageLocation.duplicateFiles.displayName, path: StorageLocation.duplicateFiles.id,
-                size: 0, isDirectory: true, itemCount: 0, sizeIsKnown: false
-            )
-            let purgeable = items.firstIndex { $0.location == .purgeableSpace }
-            items.insert(row, at: purgeable.map { $0 + 1 } ?? items.endIndex)
+            placeDuplicates(nil, in: &items)
         }
         return DirectoryListing(items: items, caches: caches, total: tree.size(of: node))
+    }
+
+    static func placeDuplicates(_ total: DuplicateTotal?, in items: inout [FolderItem]) {
+        items.removeAll { $0.location == .duplicateFiles }
+        var row = FolderItem(
+            name: StorageLocation.duplicateFiles.displayName, path: StorageLocation.duplicateFiles.id,
+            size: total?.bytes ?? 0, isDirectory: true, itemCount: 0, sizeIsKnown: total != nil
+        )
+        row.sizeIsEstimate = total?.isEstimate ?? false
+        let index = total.map { total in items.firstIndex { $0.size <= total.bytes } }
+            ?? items.firstIndex { $0.location == .purgeableSpace }.map { $0 + 1 }
+        items.insert(row, at: index ?? items.endIndex)
     }
 
     private static func cacheEntries(in result: ScanResult) -> [CollectedFile] {

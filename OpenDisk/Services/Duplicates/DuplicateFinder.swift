@@ -4,6 +4,7 @@ import Foundation
 enum DuplicateFinder {
     static let defaultMinimumSize: Int64 = 1_048_576
     static let sampleSize = 16_384
+    static let estimateSamples = 16
 
     struct Candidate: Hashable, Sendable {
         let path: String
@@ -48,9 +49,7 @@ enum DuplicateFinder {
         among candidates: [Candidate],
         onProgress: @escaping @Sendable (DuplicateSearchProgress) -> Void = { _ in }
     ) async throws -> [DuplicateGroup] {
-        let files = try uniqueRegularFiles(candidates)
-        let sizeGroups = Dictionary(grouping: files, by: \.logicalSize)
-            .values.filter { $0.count > 1 }
+        let sizeGroups = try sameSizeGroups(candidates)
 
         var progress = DuplicateSearchProgress()
         for group in sizeGroups {
@@ -99,6 +98,23 @@ enum DuplicateFinder {
                     ? $0.files[0].path < $1.files[0].path
                     : $0.reclaimableBytes > $1.reclaimableBytes
             }
+    }
+
+    static func estimateReclaimableBytes(among candidates: [Candidate]) async throws -> Int64 {
+        let tracker = ProgressTracker(DuplicateSearchProgress(), onProgress: { _ in })
+        var total: Int64 = 0
+        for group in try sameSizeGroups(candidates) {
+            for match in try await split(group, tracker: tracker, key: {
+                try sampleHash(of: $0, samples: estimateSamples, tracker: tracker)
+            }) {
+                total += try makeGroup(match)?.reclaimableBytes ?? 0
+            }
+        }
+        return total
+    }
+
+    private static func sameSizeGroups(_ candidates: [Candidate]) throws -> [[StatedFile]] {
+        try Dictionary(grouping: uniqueRegularFiles(candidates), by: \.logicalSize).values.filter { $0.count > 1 }
     }
 
     struct StatedFile: Sendable {

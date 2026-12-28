@@ -39,6 +39,11 @@ struct DuplicateGroup: Identifiable, Hashable, Sendable {
     var sharesStorage: Bool { files.contains { $0.clone != nil } }
 }
 
+struct DuplicateTotal: Equatable, Sendable {
+    let bytes: Int64
+    let isEstimate: Bool
+}
+
 struct DuplicateSearchProgress: Equatable, Sendable {
     var filesToCompare = 0
     var bytesToRead: Int64 = 0

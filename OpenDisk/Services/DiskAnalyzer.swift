@@ -29,6 +29,8 @@ final class DiskAnalyzer {
     private(set) var cacheEntries: [CollectedFile] = []
     private var snapshot: ScanResult?
     @ObservationIgnored private var duplicatesToReopen: String?
+    @ObservationIgnored private var duplicateTotal: DuplicateTotal?
+    @ObservationIgnored private var estimateTask: Task<Void, Never>?
     private var resultIsPartial = false
     @ObservationIgnored private var displayTask: Task<Void, Never>?
     @ObservationIgnored private var chartTask: Task<Void, Never>?
@@ -42,6 +44,13 @@ final class DiskAnalyzer {
         scan = ScanSession(scanner: scanner)
         self.skeleton = skeleton
         currentLocation = .file(rootPath)
+        duplicates.onComplete = { [weak self] path, groups in
+            guard let self, path == self.snapshot?.rootPath else { return }
+            self.estimateTask?.cancel()
+            self.showDuplicateTotal(DuplicateTotal(
+                bytes: groups.reduce(0) { $0 + $1.reclaimableBytes }, isEstimate: false
+            ))
+        }
     }
 
     var currentPath: String { currentLocation.id }
@@ -121,6 +130,7 @@ final class DiskAnalyzer {
     private func cancelRelatedWork() {
         awaitingCompletion = false
         duplicatesToReopen = nil
+        estimateTask?.cancel()
         skeletonTask?.cancel()
         skeletonTask = nil
         cancelDisplay()
@@ -139,6 +149,7 @@ final class DiskAnalyzer {
     private func clearSnapshot(at path: String) {
         cancelDisplay()
         snapshot = nil
+        duplicateTotal = nil
         resultIsPartial = false
         currentLocation = .file(path)
         cacheEntries = []
@@ -287,13 +298,37 @@ final class DiskAnalyzer {
                 prepareChart(snapshot.tree, node: node, name: currentLocation.displayName, path: currentPath)
             }
             rootItems = listing.items
+            if let duplicateTotal, rootItems.contains(where: { $0.location == .duplicateFiles }) {
+                DirectoryListing.placeDuplicates(duplicateTotal, in: &rootItems)
+            }
             displayedTotalBytes = listing.total
             displayVersion &+= 1
         }
         if awaitingCompletion {
             awaitingCompletion = false
             completionVersion &+= 1
+            estimateDuplicates()
         }
+    }
+
+    private func estimateDuplicates() {
+        guard let snapshot, !resultIsPartial,
+              VolumeAttributes.isOnDiskFileSystemWithoutWaiting(snapshot.rootPath) else { return }
+        let tree = snapshot.tree
+        estimateTask?.cancel()
+        estimateTask = Task(priority: .utility) { [weak self] in
+            guard let candidates = try? await inBackground({ DuplicateFinder.candidates(in: tree, under: FileTree.rootID) }),
+                  let bytes = try? await DuplicateFinder.estimateReclaimableBytes(among: candidates),
+                  let self, !Task.isCancelled, self.duplicateTotal?.isEstimate != false else { return }
+            self.showDuplicateTotal(DuplicateTotal(bytes: bytes, isEstimate: true))
+        }
+    }
+
+    private func showDuplicateTotal(_ total: DuplicateTotal) {
+        duplicateTotal = total
+        guard rootItems.contains(where: { $0.location == .duplicateFiles }) else { return }
+        DirectoryListing.placeDuplicates(total, in: &rootItems)
+        displayVersion &+= 1
     }
 
     private func displayCleanableSpace() {

@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 
 extension DuplicateFinder {
-    static func sampleHash(of file: StatedFile, tracker: ProgressTracker) throws -> Data? {
+    static func sampleHash(of file: StatedFile, samples: Int = 2, tracker: ProgressTracker) throws -> Data? {
         try withoutMaterializing { () -> Data? in
             try Task.checkCancellation()
             let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
@@ -15,10 +15,13 @@ extension DuplicateFinder {
             let sample = sampleSize
             var buffer = [UInt8](repeating: 0, count: sample)
             var ranges: [(offset: Int64, length: Int)] = []
-            if size <= Int64(sample * 2) {
+            if size <= Int64(sample * samples) {
                 ranges.append((offset: 0, length: Int(size)))
             } else {
-                ranges.append((offset: 0, length: sample))
+                let step = (size - Int64(sample)) / Int64(samples - 1)
+                for index in 0..<samples - 1 {
+                    ranges.append((offset: Int64(index) * step, length: sample))
+                }
                 ranges.append((offset: size - Int64(sample), length: sample))
             }
             for range in ranges {

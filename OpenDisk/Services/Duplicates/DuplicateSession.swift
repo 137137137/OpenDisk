@@ -17,6 +17,7 @@ final class DuplicateSession {
 
     private var state: State = .idle
     private(set) var version = 0
+    @ObservationIgnored var onComplete: ((String, [DuplicateGroup]) -> Void)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var hidden: (path: String, groups: [DuplicateGroup])?
 
@@ -65,6 +66,7 @@ final class DuplicateSession {
                 self.state = .completed(path, groups)
                 self.version &+= 1
                 self.task = nil
+                self.onComplete?(path, groups)
             } catch is CancellationError {
                 return
             } catch {
